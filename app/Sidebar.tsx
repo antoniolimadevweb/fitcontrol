@@ -1,0 +1,41 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const NAV = [
+  { t: "Dashboard", href: "/", d: "M3 11l9-8 9 8M5 10v10h14V10" },
+  { t: "Alunos", href: "#", d: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6" },
+  { t: "Treinos", href: "/treinos", d: "M4 9v6M7.5 6v12M20 9v6M16.5 6v12M7.5 12h9" },
+  { t: "Evolução", href: "#", d: "M3 17l6-6 4 4 8-8M15 7h6v6" },
+  { t: "Avaliações", href: "#", d: "M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2zM8 8h8M8 12h8M8 16h5" },
+];
+
+export default function Sidebar() {
+  const path = usePathname();
+
+  return (
+    <aside className="side">
+      <div className="logo">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#35D995" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
+        </svg>
+        <span>Fit<b>Control</b></span>
+      </div>
+      <nav className="nav" aria-label="Principal">
+        {NAV.map((n) => (
+          <Link key={n.t} href={n.href} aria-current={n.href === path ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={n.d} />
+            </svg>
+            {n.t}
+          </Link>
+        ))}
+      </nav>
+      <div className="me">
+        <div className="av">PT</div>
+        <div><b>Personal Trainer</b><small>Minha conta</small></div>
+      </div>
+    </aside>
+  );
+}

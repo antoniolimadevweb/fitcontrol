@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Sidebar from "./Sidebar";
 
 type Filtro = "todos" | "ativo" | "inativo";
 
@@ -51,26 +52,7 @@ export default function Home() {
 
   return (
     <div className="app">
-      <aside className="side">
-        <div className="logo">
-          <svg viewBox="0 0 32 32" fill="none" stroke="#35D995" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-            <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
-          </svg>
-          <span>Fit<b>Control</b></span>
-        </div>
-        <nav className="nav" aria-label="Principal">
-          {NAV.map((n) => (
-            <a key={n.t} href="#" aria-current={n.t === "Dashboard" ? "page" : undefined}>
-              <Icon d={n.d} />
-              {n.t}
-            </a>
-          ))}
-        </nav>
-        <div className="me">
-          <div className="av">PT</div>
-          <div><b>Personal Trainer</b><small>Minha conta</small></div>
-        </div>
-      </aside>
+      <Sidebar />
 
       <main>
         <div className="top">
