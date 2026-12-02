@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Sidebar from "./Sidebar";
 
 type Filtro = "todos" | "ativo" | "inativo";
@@ -141,7 +142,7 @@ export default function Home() {
                   <b>{a.n}</b>
                   <span className={`st ${a.c}`}>{a.s}</span>
                 </div>
-                <button className="ghost" type="button">Ver perfil</button>
+                <Link className="ghost" href={`/alunos/${a.n.toLowerCase().replace(" ", "-")}`}>Ver perfil</Link>
               </li>
             ))}
           </ul>
