@@ -1,0 +1,101 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { criarClienteNavegador } from "../lib/supabase";
+
+function traduzir(msg: string) {
+  if (msg.includes("Invalid login credentials")) return "E-mail ou senha incorretos.";
+  if (msg.includes("already registered")) return "Já existe uma conta com esse e-mail.";
+  if (msg.includes("at least")) return "A senha precisa ter pelo menos 8 caracteres.";
+  if (msg.includes("Email not confirmed")) return "Confirme seu e-mail antes de entrar.";
+  return "Não foi possível concluir. Tente novamente.";
+}
+
+export default function Login() {
+  const router = useRouter();
+  const [modo, setModo] = useState<"entrar" | "criar">("entrar");
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [erro, setErro] = useState("");
+  const [info, setInfo] = useState("");
+  const [carregando, setCarregando] = useState(false);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro("");
+    setInfo("");
+    setCarregando(true);
+    const supabase = criarClienteNavegador();
+
+    if (modo === "entrar") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+      if (error) setErro(traduzir(error.message));
+      else {
+        router.push("/");
+        router.refresh();
+      }
+    } else {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: senha,
+        options: { data: { nome } },
+      });
+      if (error) setErro(traduzir(error.message));
+      else if (data.session) {
+        router.push("/");
+        router.refresh();
+      } else {
+        setInfo("Conta criada! Confirme pelo link que enviamos para o seu e-mail e depois entre.");
+      }
+    }
+    setCarregando(false);
+  }
+
+  return (
+    <main className="login">
+      <div className="logo" style={{ justifyContent: "center", marginBottom: 22 }}>
+        <svg viewBox="0 0 32 32" fill="none" stroke="#35D995" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+          <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
+        </svg>
+        <span>Fit<b>Control</b></span>
+      </div>
+
+      <form className="card login-card" onSubmit={enviar}>
+        <h1 style={{ fontSize: 22 }}>{modo === "entrar" ? "Entrar" : "Criar conta de personal"}</h1>
+        <p className="sub">
+          {modo === "entrar" ? "Acesse o seu painel." : "Cadastre-se para gerenciar seus alunos."}
+        </p>
+
+        {modo === "criar" && (
+          <label className="f">Seu nome
+            <input className="in" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" />
+          </label>
+        )}
+        <label className="f">E-mail
+          <input className="in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label className="f">Senha
+          <input
+            className="in" type="password" value={senha} onChange={(e) => setSenha(e.target.value)}
+            required minLength={8} autoComplete={modo === "entrar" ? "current-password" : "new-password"}
+          />
+        </label>
+
+        {erro && <p className="msg erro" role="alert">{erro}</p>}
+        {info && <p className="msg ok" role="status">{info}</p>}
+
+        <button className="btn" type="submit" disabled={carregando}>
+          {carregando ? "Aguarde..." : modo === "entrar" ? "Entrar" : "Criar conta"}
+        </button>
+        <button
+          type="button" className="sair"
+          onClick={() => { setModo(modo === "entrar" ? "criar" : "entrar"); setErro(""); setInfo(""); }}
+        >
+          {modo === "entrar" ? "Ainda não tenho conta" : "Já tenho conta"}
+        </button>
+      </form>
+    </main>
+  );
+}

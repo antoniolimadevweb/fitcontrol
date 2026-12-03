@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { criarClienteNavegador } from "./lib/supabase";
 
 const NAV = [
   { t: "Dashboard", href: "/", d: "M3 11l9-8 9 8M5 10v10h14V10" },
@@ -13,6 +14,13 @@ const NAV = [
 
 export default function Sidebar() {
   const path = usePathname();
+  const router = useRouter();
+
+  async function sair() {
+    await criarClienteNavegador().auth.signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <aside className="side">
@@ -34,7 +42,7 @@ export default function Sidebar() {
       </nav>
       <div className="me">
         <div className="av">PT</div>
-        <div><b>Personal Trainer</b><small>Minha conta</small></div>
+        <div><b>Personal Trainer</b><button type="button" className="sair" onClick={sair}>Sair</button></div>
       </div>
     </aside>
   );

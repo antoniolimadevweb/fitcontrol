@@ -149,3 +149,16 @@ a.tab { text-decoration: none; }
 .tbl td { padding: 10px 10px 10px 0; border-top: 1px solid var(--line); white-space: nowrap; }
 .tbl tbody tr:first-child td { border-top: 0; }
 @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Login ---------- */
+.login { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; max-width: none; }
+.login-card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+.login-card .sub { margin: -6px 0 0; }
+.login-card .btn { padding: 11px 16px; }
+.login-card .btn:disabled { opacity: 0.6; cursor: default; }
+.msg { margin: 0; font-size: 13px; }
+.msg.erro { color: #f07178; }
+.msg.ok { color: var(--accent); }
+.sair { background: none; border: 0; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; text-align: left; }
+.sair:hover { color: var(--accent); }
+.login-card .sair { font-size: 13px; text-align: center; }
