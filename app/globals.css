@@ -181,3 +181,9 @@ a.tab { text-decoration: none; }
 .legal h2 { margin: 28px 0 6px; font-size: 17px; }
 .legal p, .legal li { color: var(--muted); }
 .legal ul { padding-left: 20px; }
+
+/* ---------- Painel do aluno ---------- */
+.topo { display: flex; justify-content: space-between; align-items: center; padding: 16px clamp(18px, 4vw, 44px); border-bottom: 1px solid var(--line); }
+.aluno-main { max-width: 900px; margin: 0 auto; padding: 28px clamp(18px, 4vw, 44px) 64px; }
+.aluno-main .card { margin-bottom: 16px; }
+.codigo { font-family: ui-monospace, Consolas, monospace; font-size: 20px; letter-spacing: 0.12em; color: var(--accent); margin: 14px 0 8px; word-break: break-all; }

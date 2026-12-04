@@ -29,17 +29,23 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const rota = request.nextUrl.pathname;
-  const publica = rota === "/login" || rota === "/privacidade";
-  if (!user && !publica) {
+  const areaAluno = rota === "/aluno" || rota.startsWith("/aluno/");
+  const publica = rota === "/login" || rota === "/privacidade" || rota === "/aluno/entrar";
+  const ehAluno = user?.user_metadata?.papel === "aluno";
+
+  function ir(caminho: string) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = caminho;
     return NextResponse.redirect(url);
   }
-  if (user && rota === "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+
+  if (!user) {
+    if (publica) return response;
+    return ir(areaAluno ? "/aluno/entrar" : "/login");
   }
+  if (rota === "/login" || rota === "/aluno/entrar") return ir(ehAluno ? "/aluno" : "/");
+  if (ehAluno && !areaAluno && rota !== "/privacidade") return ir("/aluno");
+  if (!ehAluno && areaAluno) return ir("/");
   return response;
 }
 

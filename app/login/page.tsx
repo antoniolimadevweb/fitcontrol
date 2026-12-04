@@ -110,6 +110,7 @@ export default function Login() {
         >
           {modo === "entrar" ? "Ainda não tenho conta" : "Já tenho conta"}
         </button>
+        <Link href="/aluno/entrar" className="sair">Sou aluno</Link>
       </form>
     </main>
   );

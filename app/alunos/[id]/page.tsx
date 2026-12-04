@@ -95,6 +95,7 @@ function PerfilConteudo() {
   const [salvandoEd, setSalvandoEd] = useState(false);
   const [confirmaAluno, setConfirmaAluno] = useState(false);
   const [confirmaAval, setConfirmaAval] = useState("");
+  const [erroConvite, setErroConvite] = useState("");
 
   async function carregar() {
     const supabase = criarClienteNavegador();
@@ -155,6 +156,19 @@ function PerfilConteudo() {
       return;
     }
     setPeso(""); setGordura(""); setMassa("");
+    await carregar();
+  }
+
+  async function gerarConvite() {
+    setErroConvite("");
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const codigo = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    const { error } = await criarClienteNavegador().from("students").update({ codigo_convite: codigo }).eq("id", id);
+    if (error) {
+      setErroConvite("Não foi possível gerar o convite. Tente novamente.");
+      return;
+    }
     await carregar();
   }
 
@@ -313,7 +327,7 @@ function PerfilConteudo() {
                   ))}
                 </select>
               </label>
-              <label className="f full">Observações
+              <label className="f full">Observações (o aluno poderá ver)
                 <textarea className="in" value={eObs} onChange={(e) => setEObs(e.target.value)} maxLength={500} />
               </label>
             </div>
@@ -344,6 +358,35 @@ function PerfilConteudo() {
           <div className="card stat"><span>Gordura corporal</span><strong>{ultimoValor("gordura_pct") == null ? "—" : `${fmt(ultimoValor("gordura_pct"))}%`}</strong></div>
           <div className="card stat"><span>Massa muscular</span><strong>{ultimoValor("massa_muscular_kg") == null ? "—" : `${fmt(ultimoValor("massa_muscular_kg"))} kg`}</strong></div>
           <div className="card stat"><span>Altura</span><strong>{aluno.altura_m == null ? "—" : `${fmt(aluno.altura_m, 2)} m`}</strong></div>
+        </section>
+
+        <section className="card" style={{ marginBottom: 16 }}>
+          <div className="head">
+            <div>
+              <h2>Acesso do aluno</h2>
+              <p className="sub" style={{ margin: 0 }}>
+                {aluno.user_id
+                  ? "O aluno já tem acesso e pode ver treinos e evolução."
+                  : aluno.codigo_convite
+                    ? "Convite pendente. Passe o código abaixo ao aluno."
+                    : "O aluno ainda não tem acesso ao painel dele."}
+              </p>
+            </div>
+            {!aluno.user_id && (
+              <button className="btn sec" type="button" onClick={gerarConvite}>
+                {aluno.codigo_convite ? "Gerar novo código" : "Gerar convite"}
+              </button>
+            )}
+          </div>
+          {!aluno.user_id && aluno.codigo_convite && (
+            <>
+              <p className="codigo">{aluno.codigo_convite}</p>
+              <p className="sub" style={{ margin: 0 }}>
+                O aluno deve abrir {typeof window !== "undefined" ? window.location.origin : ""}/aluno/entrar, criar a conta e digitar este código.
+              </p>
+            </>
+          )}
+          {erroConvite && <p className="msg erro" role="alert">{erroConvite}</p>}
         </section>
 
         <section className="card" style={{ marginBottom: 16 }}>

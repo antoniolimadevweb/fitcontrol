@@ -9,6 +9,8 @@ export type Aluno = {
   status: StatusAluno;
   observacoes: string | null;
   consentimento_em: string | null;
+  user_id: string | null;
+  codigo_convite: string | null;
   created_at: string;
 };
 
