@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Sidebar from "../../Sidebar";
@@ -62,7 +62,7 @@ function Grafico({ valores, rotulo, unidade }: { valores: number[]; rotulo: stri
   );
 }
 
-export default function PerfilAluno() {
+function PerfilConteudo() {
   const { id } = useParams<{ id: string }>();
   const [metrica, setMetrica] = useState<Metrica>("peso");
   const aluno = ALUNOS.find((a) => a.id === id);
@@ -173,5 +173,14 @@ export default function PerfilAluno() {
         </div>
       </main>
     </div>
+  );
+}
+
+// O Next.js exige que telas que leem o endereço (useParams) fiquem dentro de um Suspense.
+export default function PerfilAluno() {
+  return (
+    <Suspense fallback={<main className="login"><p className="sub">Carregando...</p></main>}>
+      <PerfilConteudo />
+    </Suspense>
   );
 }
