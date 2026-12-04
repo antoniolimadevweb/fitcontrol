@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import Sidebar from "../Sidebar";
+import { criarClienteNavegador } from "../lib/supabase";
+import { paraNumero } from "../lib/alunos";
 
 type Campo = "s" | "r" | "c" | "d";
 type Exercicio = { n: string; g: string; s: string; r: string; c: string; d: string };
+type AlunoOpcao = { id: string; nome: string };
+type TreinoSalvo = { id: string; nome: string; dia_semana: string | null; workout_exercises: { id: string }[] };
 
 const CATALOGO: [string, string][] = [
   ["Supino reto", "Peito"], ["Supino inclinado", "Peito"], ["Crucifixo", "Peito"],
@@ -15,17 +20,11 @@ const CATALOGO: [string, string][] = [
 ];
 const GRUPOS = ["Todos", "Peito", "Costas", "Pernas", "Ombros", "Braços"];
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-const ALUNOS = ["Ana Souza", "Carlos Mendes", "Juliana Costa"];
 const CAMPOS: { k: Campo; l: string; ph?: string; step?: string }[] = [
   { k: "s", l: "Séries" },
   { k: "r", l: "Repetições" },
   { k: "c", l: "Carga (kg)", ph: "Livre", step: "0.5" },
   { k: "d", l: "Descanso (s)", step: "5" },
-];
-const INICIAL: Exercicio[] = [
-  { n: "Supino reto", g: "Peito", s: "4", r: "12", c: "", d: "60" },
-  { n: "Supino inclinado", g: "Peito", s: "4", r: "12", c: "", d: "60" },
-  { n: "Tríceps na polia", g: "Braços", s: "4", r: "15", c: "", d: "45" },
 ];
 
 function Seta({ d }: { d: string }) {
@@ -37,14 +36,42 @@ function Seta({ d }: { d: string }) {
 }
 
 export default function MontarTreino() {
-  const [ficha, setFicha] = useState<Exercicio[]>(INICIAL);
-  const [nome, setNome] = useState("Treino A – Peito e Tríceps");
-  const [aluno, setAluno] = useState(ALUNOS[0]);
+  const [alunos, setAlunos] = useState<AlunoOpcao[]>([]);
+  const [carregandoAlunos, setCarregandoAlunos] = useState(true);
+  const [alunoId, setAlunoId] = useState("");
+  const [salvos, setSalvos] = useState<TreinoSalvo[]>([]);
+  const [confirmando, setConfirmando] = useState("");
+  const [ficha, setFicha] = useState<Exercicio[]>([]);
+  const [nome, setNome] = useState("Treino A");
   const [dia, setDia] = useState(DIAS[0]);
   const [obs, setObs] = useState("");
   const [busca, setBusca] = useState("");
   const [grupo, setGrupo] = useState("Todos");
   const [aviso, setAviso] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  async function carregarSalvos(id: string) {
+    const { data } = await criarClienteNavegador()
+      .from("workouts")
+      .select("id,nome,dia_semana,workout_exercises(id)")
+      .eq("student_id", id)
+      .order("created_at", { ascending: false });
+    setSalvos((data ?? []) as TreinoSalvo[]);
+  }
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await criarClienteNavegador().from("students").select("id,nome").order("nome");
+      const lista = (data ?? []) as AlunoOpcao[];
+      setAlunos(lista);
+      if (lista.length) setAlunoId(lista[0].id);
+      setCarregandoAlunos(false);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (alunoId) carregarSalvos(alunoId);
+  }, [alunoId]);
 
   const totalSeries = ficha.reduce((soma, e) => soma + (Number(e.s) || 0), 0);
   const catalogo = CATALOGO.filter(
@@ -53,13 +80,10 @@ export default function MontarTreino() {
 
   function mostrarAviso(msg: string) {
     setAviso(msg);
-    setTimeout(() => setAviso(""), 2400);
+    setTimeout(() => setAviso(""), 2800);
   }
   function adicionar(n: string, g: string) {
     setFicha([...ficha, { n, g, s: "3", r: "12", c: "", d: "60" }]);
-  }
-  function remover(i: number) {
-    setFicha(ficha.filter((_, idx) => idx !== i));
   }
   function mover(i: number, delta: number) {
     const nova = [...ficha];
@@ -69,9 +93,74 @@ export default function MontarTreino() {
   function atualizar(i: number, k: Campo, valor: string) {
     setFicha(ficha.map((e, idx) => (idx === i ? { ...e, [k]: valor } : e)));
   }
-  function salvar() {
-    if (ficha.length === 0) return mostrarAviso("Adicione ao menos um exercício para salvar");
-    mostrarAviso(`Treino salvo para ${aluno}`);
+
+  async function salvar() {
+    if (!alunoId) return mostrarAviso("Escolha um aluno");
+    if (!nome.trim()) return mostrarAviso("Dê um nome à ficha");
+    if (ficha.length === 0) return mostrarAviso("Adicione ao menos um exercício");
+
+    const linhas = [];
+    for (let i = 0; i < ficha.length; i++) {
+      const e = ficha[i];
+      const s = paraNumero(e.s), r = paraNumero(e.r), c = paraNumero(e.c), d = paraNumero(e.d);
+      const inteiroOk = (v: number | null, max: number) => v === null || (Number.isInteger(v) && v >= 0 && v <= max);
+      if (s === null || r === null || !inteiroOk(s, 99) || !inteiroOk(r, 999) || s < 1 || r < 1) {
+        return mostrarAviso(`Confira séries e repetições de ${e.n}`);
+      }
+      if (!inteiroOk(d, 3600) || (c !== null && (Number.isNaN(c) || c < 0 || c > 1000))) {
+        return mostrarAviso(`Confira carga e descanso de ${e.n}`);
+      }
+      linhas.push({ ordem: i, nome: e.n, grupo: e.g, series: s, repeticoes: r, carga_kg: c, descanso_s: d });
+    }
+
+    setSalvando(true);
+    const supabase = criarClienteNavegador();
+    const { data: treino, error } = await supabase
+      .from("workouts")
+      .insert({ student_id: alunoId, nome: nome.trim(), dia_semana: dia, orientacoes: obs.trim() || null })
+      .select("id")
+      .single();
+    if (error || !treino) {
+      setSalvando(false);
+      return mostrarAviso("Não foi possível salvar o treino");
+    }
+    const { error: erroEx } = await supabase
+      .from("workout_exercises")
+      .insert(linhas.map((l) => ({ ...l, workout_id: treino.id })));
+    if (erroEx) {
+      await supabase.from("workouts").delete().eq("id", treino.id);
+      setSalvando(false);
+      return mostrarAviso("Não foi possível salvar os exercícios");
+    }
+    setSalvando(false);
+    setFicha([]);
+    setObs("");
+    mostrarAviso("Treino salvo");
+    await carregarSalvos(alunoId);
+  }
+
+  async function remover(id: string) {
+    if (confirmando !== id) {
+      setConfirmando(id);
+      return;
+    }
+    const { error } = await criarClienteNavegador().from("workouts").delete().eq("id", id);
+    setConfirmando("");
+    if (error) return mostrarAviso("Não foi possível remover");
+    await carregarSalvos(alunoId);
+  }
+
+  if (!carregandoAlunos && alunos.length === 0) {
+    return (
+      <div className="app">
+        <Sidebar />
+        <main>
+          <h1>Montar treino</h1>
+          <p className="sub">Para montar um treino, cadastre primeiro um aluno.</p>
+          <Link className="btn" href="/alunos">Cadastrar aluno</Link>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -85,17 +174,19 @@ export default function MontarTreino() {
           </div>
           <div className="actions">
             <button className="btn sec" type="button" onClick={() => setFicha([])}>Limpar ficha</button>
-            <button className="btn" type="button" onClick={salvar}>Salvar treino</button>
+            <button className="btn" type="button" onClick={salvar} disabled={salvando}>
+              {salvando ? "Salvando..." : "Salvar treino"}
+            </button>
           </div>
         </div>
 
         <section className="card meta" aria-label="Dados da ficha">
           <label className="f">Nome da ficha
-            <input className="in" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input className="in" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} />
           </label>
           <label className="f">Aluno
-            <select className="in" value={aluno} onChange={(e) => setAluno(e.target.value)}>
-              {ALUNOS.map((a) => <option key={a}>{a}</option>)}
+            <select className="in" value={alunoId} onChange={(e) => setAlunoId(e.target.value)}>
+              {alunos.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
             </select>
           </label>
           <label className="f">Dia da semana
@@ -127,7 +218,7 @@ export default function MontarTreino() {
                   <button className="ib" type="button" aria-label={`Descer ${e.n}`} disabled={i === ficha.length - 1} onClick={() => mover(i, 1)}>
                     <Seta d="M6 9l6 6 6-6" />
                   </button>
-                  <button className="ib del" type="button" aria-label={`Remover ${e.n}`} onClick={() => remover(i)}>
+                  <button className="ib del" type="button" aria-label={`Remover ${e.n}`} onClick={() => setFicha(ficha.filter((_, idx) => idx !== i))}>
                     <Seta d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />
                   </button>
                 </div>
@@ -152,35 +243,58 @@ export default function MontarTreino() {
             </label>
           </section>
 
-          <section className="card" aria-label="Catálogo de exercícios">
-            <h2>Catálogo de exercícios</h2>
-            <p className="sub">Busque e adicione à ficha</p>
-            <input
-              className="in" type="search" placeholder="Buscar exercício" aria-label="Buscar exercício"
-              value={busca} onChange={(e) => setBusca(e.target.value)}
-            />
-            <div className="chips" role="group" aria-label="Filtrar por grupo muscular">
-              {GRUPOS.map((g) => (
-                <button key={g} type="button" className="chip" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{g}</button>
-              ))}
-            </div>
-            <ul className="cat">
-              {catalogo.length === 0 && (
-                <li className="n" style={{ color: "var(--muted)" }}>Nenhum exercício encontrado. Tente outro nome ou grupo.</li>
-              )}
-              {catalogo.map(([n, g]) => {
-                const jaNaFicha = ficha.some((e) => e.n === n);
-                return (
-                  <li key={n}>
-                    <div className="n">{n}<small>{g}</small></div>
-                    <button className="add" type="button" disabled={jaNaFicha} onClick={() => adicionar(n, g)}>
-                      {jaNaFicha ? "Na ficha" : "Adicionar"}
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <section className="card" aria-label="Catálogo de exercícios">
+              <h2>Catálogo de exercícios</h2>
+              <p className="sub">Busque e adicione à ficha</p>
+              <input
+                className="in" type="search" placeholder="Buscar exercício" aria-label="Buscar exercício"
+                value={busca} onChange={(e) => setBusca(e.target.value)}
+              />
+              <div className="chips" role="group" aria-label="Filtrar por grupo muscular">
+                {GRUPOS.map((g) => (
+                  <button key={g} type="button" className="chip" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{g}</button>
+                ))}
+              </div>
+              <ul className="cat">
+                {catalogo.length === 0 && (
+                  <li className="n" style={{ color: "var(--muted)" }}>Nenhum exercício encontrado. Tente outro nome ou grupo.</li>
+                )}
+                {catalogo.map(([n, g]) => {
+                  const jaNaFicha = ficha.some((e) => e.n === n);
+                  return (
+                    <li key={n}>
+                      <div className="n">{n}<small>{g}</small></div>
+                      <button className="add" type="button" disabled={jaNaFicha} onClick={() => adicionar(n, g)}>
+                        {jaNaFicha ? "Na ficha" : "Adicionar"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+            <section className="card" aria-label="Treinos salvos do aluno">
+              <h2>Treinos salvos</h2>
+              <p className="sub">Deste aluno</p>
+              <ul className="list">
+                {salvos.length === 0 && <li className="empty">Nenhum treino salvo ainda.</li>}
+                {salvos.map((t) => (
+                  <li key={t.id}>
+                    <div className="who">
+                      <b>{t.nome}</b>
+                      <small style={{ color: "var(--muted)" }}>
+                        {t.dia_semana ? `${t.dia_semana} · ` : ""}{t.workout_exercises.length} exercícios
+                      </small>
+                    </div>
+                    <button className="ghost" type="button" onClick={() => remover(t.id)}>
+                      {confirmando === t.id ? "Confirmar" : "Remover"}
                     </button>
                   </li>
-                );
-              })}
-            </ul>
-          </section>
+                ))}
+              </ul>
+            </section>
+          </div>
         </div>
       </main>
 
