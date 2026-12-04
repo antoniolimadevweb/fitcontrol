@@ -1,38 +1,38 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Sidebar from "../../Sidebar";
-import { ALUNOS } from "../dados";
+import { criarClienteNavegador } from "../../lib/supabase";
+import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao } from "../../lib/alunos";
 
-const MESES = ["Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 const METRICAS = {
-  peso: { rotulo: "Peso", unidade: "kg" },
-  gordura: { rotulo: "Gordura corporal", unidade: "%" },
-  massa: { rotulo: "Massa muscular", unidade: "kg" },
+  peso: { rotulo: "Peso", unidade: "kg", campo: "peso_kg" },
+  gordura: { rotulo: "Gordura corporal", unidade: "%", campo: "gordura_pct" },
+  massa: { rotulo: "Massa muscular", unidade: "kg", campo: "massa_muscular_kg" },
 } as const;
 type Metrica = keyof typeof METRICAS;
+type Campo = (typeof METRICAS)[Metrica]["campo"];
+type Ponto = { rotulo: string; valor: number };
 
-const fmt = (n: number) =>
-  n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-function Grafico({ valores, rotulo, unidade }: { valores: number[]; rotulo: string; unidade: string }) {
+function Grafico({ pontos, rotulo, unidade }: { pontos: Ponto[]; rotulo: string; unidade: string }) {
+  const valores = pontos.map((p) => p.valor);
   const min = Math.min(...valores);
   const max = Math.max(...valores);
   const folga = (max - min || 1) * 0.3;
   const lo = min - folga;
   const hi = max + folga;
-  const x = (i: number) => 60 + (i * 460) / (valores.length - 1);
+  const x = (i: number) => 60 + (i * 460) / (pontos.length - 1);
   const y = (v: number) => 180 - ((v - lo) / (hi - lo)) * 150;
-  const pts = valores.map((v, i) => [x(i), y(v)] as [number, number]);
-  const ultimo = pts[pts.length - 1];
-  const area = `M${pts.map((p) => p.join(" ")).join(" L")} L${ultimo[0]} 190 L60 190Z`;
+  const xy = valores.map((v, i) => [x(i), y(v)] as [number, number]);
+  const ultimo = xy[xy.length - 1];
+  const area = `M${xy.map((p) => p.join(" ")).join(" L")} L${ultimo[0]} 190 L60 190Z`;
 
   return (
     <svg
       className="chart" viewBox="0 0 560 230" role="img"
-      aria-label={`Gráfico de linha de ${rotulo}: de ${fmt(valores[0])} ${unidade} em julho para ${fmt(valores[valores.length - 1])} ${unidade} em dezembro`}
+      aria-label={`Gráfico de linha de ${rotulo}: de ${fmt(valores[0])} ${unidade} em ${pontos[0].rotulo} para ${fmt(valores[valores.length - 1])} ${unidade} em ${pontos[pontos.length - 1].rotulo}`}
     >
       <defs>
         <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1">
@@ -47,16 +47,16 @@ function Grafico({ valores, rotulo, unidade }: { valores: number[]; rotulo: stri
         </g>
       ))}
       <path d={area} fill="url(#gp)" />
-      <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#35D995" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-      {pts.map(([px, py], i) => (
+      <polyline points={xy.map((p) => p.join(",")).join(" ")} fill="none" stroke="#35D995" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {xy.map(([px, py], i) => (
         <circle key={i} cx={px} cy={py} r="4" fill="#101312" stroke="#35D995" strokeWidth="2.5" />
       ))}
       <rect x={ultimo[0] - 40} y={ultimo[1] - 34} width="80" height="22" rx="6" fill="#35D995" />
       <text x={ultimo[0]} y={ultimo[1] - 19} textAnchor="middle" style={{ fill: "#07130D", fontWeight: 700 }}>
         {fmt(valores[valores.length - 1])} {unidade}
       </text>
-      {MESES.map((m, i) => (
-        <text key={m} x={x(i)} y="214" textAnchor="middle">{m}</text>
+      {pontos.map((p, i) => (
+        <text key={i} x={x(i)} y="214" textAnchor="middle">{p.rotulo}</text>
       ))}
     </svg>
   );
@@ -64,8 +64,78 @@ function Grafico({ valores, rotulo, unidade }: { valores: number[]; rotulo: stri
 
 function PerfilConteudo() {
   const { id } = useParams<{ id: string }>();
+  const [aluno, setAluno] = useState<Aluno | null>(null);
+  const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
+  const [carregando, setCarregando] = useState(true);
   const [metrica, setMetrica] = useState<Metrica>("peso");
-  const aluno = ALUNOS.find((a) => a.id === id);
+  const [data, setData] = useState("");
+  const [peso, setPeso] = useState("");
+  const [gordura, setGordura] = useState("");
+  const [massa, setMassa] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  async function carregar() {
+    const supabase = criarClienteNavegador();
+    const [al, av] = await Promise.all([
+      supabase.from("students").select("*").eq("id", id).maybeSingle(),
+      supabase
+        .from("assessments")
+        .select("id,data,peso_kg,gordura_pct,massa_muscular_kg")
+        .eq("student_id", id)
+        .order("data", { ascending: true })
+        .order("created_at", { ascending: true }),
+    ]);
+    setAluno(al.error ? null : (al.data as Aluno | null));
+    setAvaliacoes(av.error ? [] : ((av.data ?? []) as Avaliacao[]));
+    setCarregando(false);
+  }
+
+  useEffect(() => {
+    setData(hoje());
+    carregar();
+  }, [id]);
+
+  async function salvarAvaliacao(e: FormEvent) {
+    e.preventDefault();
+    setErro("");
+    const p = paraNumero(peso);
+    const g = paraNumero(gordura);
+    const m = paraNumero(massa);
+    if ([p, g, m].some((v) => v !== null && Number.isNaN(v))) {
+      setErro("Use apenas números, por exemplo 68,5.");
+      return;
+    }
+    if (p === null && g === null && m === null) {
+      setErro("Preencha pelo menos um indicador.");
+      return;
+    }
+    if ((p !== null && (p <= 0 || p > 500)) || (g !== null && (g < 0 || g > 100)) || (m !== null && (m <= 0 || m > 300))) {
+      setErro("Confira os valores informados.");
+      return;
+    }
+    setSalvando(true);
+    const { error } = await criarClienteNavegador().from("assessments").insert({
+      student_id: id,
+      data: data || hoje(),
+      peso_kg: p,
+      gordura_pct: g,
+      massa_muscular_kg: m,
+    });
+    setSalvando(false);
+    if (error) {
+      setErro("Não foi possível salvar. Tente novamente.");
+      return;
+    }
+    setPeso(""); setGordura(""); setMassa("");
+    await carregar();
+  }
+
+  if (carregando) {
+    return (
+      <div className="app"><Sidebar /><main><p className="sub">Carregando...</p></main></div>
+    );
+  }
 
   if (!aluno) {
     return (
@@ -74,49 +144,50 @@ function PerfilConteudo() {
         <main>
           <h1>Aluno não encontrado</h1>
           <p className="sub">Esse perfil não existe ou foi removido.</p>
-          <Link className="btn" href="/">Voltar ao dashboard</Link>
+          <Link className="btn" href="/alunos">Ver todos os alunos</Link>
         </main>
       </div>
     );
   }
 
-  const valores = aluno[metrica];
-  const { rotulo, unidade } = METRICAS[metrica];
-  const variacao = valores[valores.length - 1] - valores[0];
+  const serie = (campo: Campo): Ponto[] =>
+    avaliacoes.filter((a) => a[campo] != null).map((a) => ({ rotulo: dataBR(a.data).slice(0, 5), valor: Number(a[campo]) }));
+  const ultimoValor = (campo: Campo) => {
+    const s = serie(campo);
+    return s.length ? s[s.length - 1].valor : null;
+  };
+
+  const { rotulo, unidade, campo } = METRICAS[metrica];
+  const todos = serie(campo);
+  const pontos = todos.slice(-8);
+  const variacao = todos.length >= 2 ? todos[todos.length - 1].valor - todos[0].valor : 0;
   const sinal = variacao > 0 ? "+" : variacao < 0 ? "−" : "";
+  const st = STATUS[aluno.status];
 
   return (
     <div className="app">
       <Sidebar />
       <main>
-        <nav className="tabs" aria-label="Alunos" style={{ marginBottom: 18, flexWrap: "wrap" }}>
-          {ALUNOS.map((a) => (
-            <Link key={a.id} href={`/alunos/${a.id}`} className="tab" aria-current={a.id === id ? "page" : undefined} aria-pressed={a.id === id}>
-              {a.nome}
-            </Link>
-          ))}
-        </nav>
-
         <section className="card perfil-head">
-          <div className="av lg">{aluno.iniciais}</div>
+          <div className="av lg">{iniciais(aluno.nome)}</div>
           <div className="perfil-info">
             <h1>{aluno.nome}</h1>
-            <span className={`st ${aluno.cor}`}>{aluno.status}</span>
+            <span className={`st ${st.cor}`}>{st.rotulo}</span>
             <p className="sub" style={{ margin: "6px 0 0" }}>
-              Objetivo: {aluno.objetivo} · Contato: {aluno.contato}
+              {aluno.objetivo ? `Objetivo: ${aluno.objetivo}` : "Objetivo não informado"}
+              {aluno.contato ? ` · Contato: ${aluno.contato}` : ""}
             </p>
           </div>
           <div className="actions">
-            <button className="btn sec" type="button">Editar aluno</button>
-            <button className="btn" type="button">Nova avaliação</button>
+            <Link className="btn sec" href="/alunos">Todos os alunos</Link>
           </div>
         </section>
 
         <section className="stats" aria-label="Indicadores atuais">
-          <div className="card stat"><span>Peso atual</span><strong>{fmt(aluno.peso[5])} kg</strong></div>
-          <div className="card stat"><span>Gordura corporal</span><strong>{fmt(aluno.gordura[5])}%</strong></div>
-          <div className="card stat"><span>Massa muscular</span><strong>{fmt(aluno.massa[5])} kg</strong></div>
-          <div className="card stat"><span>Altura</span><strong>{aluno.altura.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} m</strong></div>
+          <div className="card stat"><span>Peso atual</span><strong>{ultimoValor("peso_kg") == null ? "—" : `${fmt(ultimoValor("peso_kg"))} kg`}</strong></div>
+          <div className="card stat"><span>Gordura corporal</span><strong>{ultimoValor("gordura_pct") == null ? "—" : `${fmt(ultimoValor("gordura_pct"))}%`}</strong></div>
+          <div className="card stat"><span>Massa muscular</span><strong>{ultimoValor("massa_muscular_kg") == null ? "—" : `${fmt(ultimoValor("massa_muscular_kg"))} kg`}</strong></div>
+          <div className="card stat"><span>Altura</span><strong>{aluno.altura_m == null ? "—" : `${fmt(aluno.altura_m, 2)} m`}</strong></div>
         </section>
 
         <section className="card" style={{ marginBottom: 16 }}>
@@ -124,7 +195,9 @@ function PerfilConteudo() {
             <div>
               <h2>Evolução</h2>
               <p className="sub" style={{ margin: 0 }}>
-                {rotulo}: {sinal}{fmt(Math.abs(variacao))} {unidade} desde julho
+                {todos.length >= 2
+                  ? `${rotulo}: ${sinal}${fmt(Math.abs(variacao))} ${unidade} desde a primeira avaliação`
+                  : "Registre pelo menos duas avaliações para ver o gráfico."}
               </p>
             </div>
             <div className="tabs" role="group" aria-label="Escolher indicador" style={{ marginBottom: 0 }}>
@@ -135,41 +208,53 @@ function PerfilConteudo() {
               ))}
             </div>
           </div>
-          <Grafico valores={valores} rotulo={rotulo} unidade={unidade} />
+          {pontos.length >= 2 && <Grafico pontos={pontos} rotulo={rotulo} unidade={unidade} />}
         </section>
 
         <div className="row">
           <section className="card">
             <h2>Histórico de avaliações</h2>
-            <p className="sub">Registros mensais, do mais recente ao mais antigo</p>
-            <div style={{ overflowX: "auto" }}>
-              <table className="tbl">
-                <thead>
-                  <tr><th>Mês</th><th>Peso</th><th>Gordura</th><th>Massa muscular</th></tr>
-                </thead>
-                <tbody>
-                  {[5, 4, 3, 2, 1, 0].map((i) => (
-                    <tr key={MESES[i]}>
-                      <td>{MESES[i]}/2026</td>
-                      <td>{fmt(aluno.peso[i])} kg</td>
-                      <td>{fmt(aluno.gordura[i])}%</td>
-                      <td>{fmt(aluno.massa[i])} kg</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <p className="sub">Do registro mais recente ao mais antigo</p>
+            {avaliacoes.length === 0 ? (
+              <p className="empty">Nenhuma avaliação ainda. Use o formulário ao lado para registrar a primeira.</p>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table className="tbl">
+                  <thead>
+                    <tr><th>Data</th><th>Peso</th><th>Gordura</th><th>Massa muscular</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...avaliacoes].reverse().map((a) => (
+                      <tr key={a.id}>
+                        <td>{dataBR(a.data)}</td>
+                        <td>{a.peso_kg == null ? "—" : `${fmt(a.peso_kg)} kg`}</td>
+                        <td>{a.gordura_pct == null ? "—" : `${fmt(a.gordura_pct)}%`}</td>
+                        <td>{a.massa_muscular_kg == null ? "—" : `${fmt(a.massa_muscular_kg)} kg`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
-          <section className="card">
-            <h2>Treino atual</h2>
-            <p className="sub">{aluno.treino}</p>
-            <Link className="btn sec" href="/treinos">Abrir ficha</Link>
-            <h2 style={{ marginTop: 22 }}>Próxima avaliação</h2>
-            <p className="sub">{aluno.proxima}</p>
-            <h2>Observações</h2>
-            <p className="sub" style={{ marginBottom: 0 }}>{aluno.obs}</p>
-          </section>
+          <form className="card" onSubmit={salvarAvaliacao} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h2>Nova avaliação</h2>
+            <label className="f">Data
+              <input className="in" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
+            </label>
+            <label className="f">Peso (kg)
+              <input className="in" inputMode="decimal" placeholder="68,5" value={peso} onChange={(e) => setPeso(e.target.value)} />
+            </label>
+            <label className="f">Gordura corporal (%)
+              <input className="in" inputMode="decimal" placeholder="20" value={gordura} onChange={(e) => setGordura(e.target.value)} />
+            </label>
+            <label className="f">Massa muscular (kg)
+              <input className="in" inputMode="decimal" placeholder="49" value={massa} onChange={(e) => setMassa(e.target.value)} />
+            </label>
+            {erro && <p className="msg erro" role="alert">{erro}</p>}
+            <button className="btn" type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar avaliação"}</button>
+          </form>
         </div>
       </main>
     </div>
