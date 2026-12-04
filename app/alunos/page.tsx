@@ -19,6 +19,7 @@ export default function Alunos() {
   const [objetivo, setObjetivo] = useState("");
   const [altura, setAltura] = useState("");
   const [status, setStatus] = useState<StatusAluno>("em_acompanhamento");
+  const [consentimento, setConsentimento] = useState(false);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -47,6 +48,10 @@ export default function Alunos() {
       setErro("Informe a altura em metros, por exemplo 1,65.");
       return;
     }
+    if (!consentimento) {
+      setErro("Confirme que o aluno autorizou o registro dos dados.");
+      return;
+    }
     setSalvando(true);
     const { error } = await criarClienteNavegador().from("students").insert({
       nome: nome.trim(),
@@ -54,6 +59,7 @@ export default function Alunos() {
       objetivo: objetivo.trim() || null,
       altura_m: alturaNum,
       status,
+      consentimento_em: new Date().toISOString(),
     });
     setSalvando(false);
     if (error) {
@@ -61,6 +67,7 @@ export default function Alunos() {
       return;
     }
     setNome(""); setContato(""); setObjetivo(""); setAltura(""); setStatus("em_acompanhamento");
+    setConsentimento(false);
     setAberto(false);
     await carregar();
   }
@@ -108,6 +115,12 @@ export default function Alunos() {
                 </select>
               </label>
             </div>
+            <label className="check" style={{ marginTop: 14 }}>
+              <input type="checkbox" checked={consentimento} onChange={(e) => setConsentimento(e.target.checked)} />
+              <span>
+                Confirmo que o aluno foi informado e autorizou o registro dos seus dados, inclusive dados de saúde (peso, medidas e avaliações físicas).
+              </span>
+            </label>
             {erro && <p className="msg erro" role="alert">{erro}</p>}
             <div className="formacts">
               <button className="btn" type="submit" disabled={salvando}>{salvando ? "Salvando..." : "Salvar aluno"}</button>

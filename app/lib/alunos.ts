@@ -8,6 +8,7 @@ export type Aluno = {
   altura_m: number | null;
   status: StatusAluno;
   observacoes: string | null;
+  consentimento_em: string | null;
   created_at: string;
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { criarClienteNavegador } from "../lib/supabase";
 
@@ -21,6 +22,7 @@ export default function Login() {
   const [erro, setErro] = useState("");
   const [info, setInfo] = useState("");
   const [carregando, setCarregando] = useState(false);
+  const [aceito, setAceito] = useState(false);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -37,10 +39,15 @@ export default function Login() {
         router.refresh();
       }
     } else {
+      if (!aceito) {
+        setErro("Aceite os termos para criar a conta.");
+        setCarregando(false);
+        return;
+      }
       const { data, error } = await supabase.auth.signUp({
         email,
         password: senha,
-        options: { data: { nome } },
+        options: { data: { nome, aceitou_termos_em: new Date().toISOString() } },
       });
       if (error) setErro(traduzir(error.message));
       else if (data.session) {
@@ -83,6 +90,14 @@ export default function Login() {
           />
         </label>
 
+        {modo === "criar" && (
+          <label className="check">
+            <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} />
+            <span>
+              Li e aceito os <Link href="/privacidade" target="_blank">termos de uso e a política de privacidade</Link>.
+            </span>
+          </label>
+        )}
         {erro && <p className="msg erro" role="alert">{erro}</p>}
         {info && <p className="msg ok" role="status">{info}</p>}
 

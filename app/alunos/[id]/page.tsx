@@ -90,6 +90,7 @@ function PerfilConteudo() {
   const [eAltura, setEAltura] = useState("");
   const [eStatus, setEStatus] = useState<StatusAluno>("em_acompanhamento");
   const [eObs, setEObs] = useState("");
+  const [eConsent, setEConsent] = useState(false);
   const [erroEd, setErroEd] = useState("");
   const [salvandoEd, setSalvandoEd] = useState(false);
   const [confirmaAluno, setConfirmaAluno] = useState(false);
@@ -165,6 +166,7 @@ function PerfilConteudo() {
     setEAltura(aluno.altura_m == null ? "" : String(aluno.altura_m).replace(".", ","));
     setEStatus(aluno.status);
     setEObs(aluno.observacoes ?? "");
+    setEConsent(false);
     setErroEd("");
     setConfirmaAluno(false);
     setEditando(true);
@@ -192,6 +194,7 @@ function PerfilConteudo() {
         altura_m: alturaNum,
         status: eStatus,
         observacoes: eObs.trim() || null,
+        ...(eConsent && !aluno?.consentimento_em ? { consentimento_em: new Date().toISOString() } : {}),
       })
       .eq("id", id);
     setSalvandoEd(false);
@@ -275,6 +278,11 @@ function PerfilConteudo() {
               {aluno.contato ? ` · Contato: ${aluno.contato}` : ""}
             </p>
             {aluno.observacoes && <p className="sub" style={{ margin: "6px 0 0" }}>{aluno.observacoes}</p>}
+            <p className="sub" style={{ margin: "6px 0 0" }}>
+              {aluno.consentimento_em
+                ? `Consentimento registrado em ${new Date(aluno.consentimento_em).toLocaleDateString("pt-BR")}`
+                : "Consentimento do aluno ainda não registrado"}
+            </p>
           </div>
           <div className="actions">
             <button className="btn sec" type="button" onClick={abrirEdicao}>Editar aluno</button>
@@ -309,6 +317,12 @@ function PerfilConteudo() {
                 <textarea className="in" value={eObs} onChange={(e) => setEObs(e.target.value)} maxLength={500} />
               </label>
             </div>
+            {!aluno.consentimento_em && (
+              <label className="check" style={{ marginTop: 14 }}>
+                <input type="checkbox" checked={eConsent} onChange={(e) => setEConsent(e.target.checked)} />
+                <span>Confirmo que o aluno foi informado e autorizou o registro dos seus dados, inclusive dados de saúde.</span>
+              </label>
+            )}
             {erroEd && <p className="msg erro" role="alert">{erroEd}</p>}
             {confirmaAluno && (
               <p className="msg erro" role="alert">

@@ -171,3 +171,13 @@ a.tab { text-decoration: none; }
 @media (max-width: 900px) { .formgrid { grid-template-columns: 1fr; } }
 .ghost.danger { color: #f07178; border-color: rgba(240, 113, 120, 0.4); }
 .ghost.danger:hover { border-color: #f07178; color: #f07178; }
+
+/* ---------- Consentimento e página de privacidade ---------- */
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.check input { margin-top: 3px; accent-color: var(--accent); flex: none; }
+.check a { color: var(--accent); }
+.legal { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+.legal h1 { margin: 18px 0 6px; font-size: 26px; }
+.legal h2 { margin: 28px 0 6px; font-size: 17px; }
+.legal p, .legal li { color: var(--muted); }
+.legal ul { padding-left: 20px; }
