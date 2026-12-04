@@ -2,10 +2,10 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Sidebar from "../../Sidebar";
 import { criarClienteNavegador } from "../../lib/supabase";
-import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao } from "../../lib/alunos";
+import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao, type StatusAluno } from "../../lib/alunos";
 
 const METRICAS = {
   peso: { rotulo: "Peso", unidade: "kg", campo: "peso_kg" },
@@ -71,6 +71,7 @@ function Grafico({ pontos, rotulo, unidade }: { pontos: Ponto[]; rotulo: string;
 
 function PerfilConteudo() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [aluno, setAluno] = useState<Aluno | null>(null);
   const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
   const [treinos, setTreinos] = useState<Treino[]>([]);
@@ -82,6 +83,17 @@ function PerfilConteudo() {
   const [massa, setMassa] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [eNome, setENome] = useState("");
+  const [eContato, setEContato] = useState("");
+  const [eObjetivo, setEObjetivo] = useState("");
+  const [eAltura, setEAltura] = useState("");
+  const [eStatus, setEStatus] = useState<StatusAluno>("em_acompanhamento");
+  const [eObs, setEObs] = useState("");
+  const [erroEd, setErroEd] = useState("");
+  const [salvandoEd, setSalvandoEd] = useState(false);
+  const [confirmaAluno, setConfirmaAluno] = useState(false);
+  const [confirmaAval, setConfirmaAval] = useState("");
 
   async function carregar() {
     const supabase = criarClienteNavegador();
@@ -145,6 +157,77 @@ function PerfilConteudo() {
     await carregar();
   }
 
+  function abrirEdicao() {
+    if (!aluno) return;
+    setENome(aluno.nome);
+    setEContato(aluno.contato ?? "");
+    setEObjetivo(aluno.objetivo ?? "");
+    setEAltura(aluno.altura_m == null ? "" : String(aluno.altura_m).replace(".", ","));
+    setEStatus(aluno.status);
+    setEObs(aluno.observacoes ?? "");
+    setErroEd("");
+    setConfirmaAluno(false);
+    setEditando(true);
+  }
+
+  async function salvarEdicao(e: FormEvent) {
+    e.preventDefault();
+    setErroEd("");
+    const alturaNum = paraNumero(eAltura);
+    if (!eNome.trim()) {
+      setErroEd("O nome é obrigatório.");
+      return;
+    }
+    if (alturaNum !== null && (Number.isNaN(alturaNum) || alturaNum < 0.5 || alturaNum > 2.5)) {
+      setErroEd("Informe a altura em metros, por exemplo 1,65.");
+      return;
+    }
+    setSalvandoEd(true);
+    const { error } = await criarClienteNavegador()
+      .from("students")
+      .update({
+        nome: eNome.trim(),
+        contato: eContato.trim() || null,
+        objetivo: eObjetivo.trim() || null,
+        altura_m: alturaNum,
+        status: eStatus,
+        observacoes: eObs.trim() || null,
+      })
+      .eq("id", id);
+    setSalvandoEd(false);
+    if (error) {
+      setErroEd("Não foi possível salvar. Tente novamente.");
+      return;
+    }
+    setEditando(false);
+    await carregar();
+  }
+
+  async function excluirAluno() {
+    if (!confirmaAluno) {
+      setConfirmaAluno(true);
+      return;
+    }
+    const { error } = await criarClienteNavegador().from("students").delete().eq("id", id);
+    if (error) {
+      setConfirmaAluno(false);
+      setErroEd("Não foi possível excluir. Tente novamente.");
+      return;
+    }
+    router.push("/alunos");
+    router.refresh();
+  }
+
+  async function removerAvaliacao(avId: string) {
+    if (confirmaAval !== avId) {
+      setConfirmaAval(avId);
+      return;
+    }
+    const { error } = await criarClienteNavegador().from("assessments").delete().eq("id", avId);
+    setConfirmaAval("");
+    if (!error) await carregar();
+  }
+
   if (carregando) {
     return (
       <div className="app"><Sidebar /><main><p className="sub">Carregando...</p></main></div>
@@ -191,11 +274,56 @@ function PerfilConteudo() {
               {aluno.objetivo ? `Objetivo: ${aluno.objetivo}` : "Objetivo não informado"}
               {aluno.contato ? ` · Contato: ${aluno.contato}` : ""}
             </p>
+            {aluno.observacoes && <p className="sub" style={{ margin: "6px 0 0" }}>{aluno.observacoes}</p>}
           </div>
           <div className="actions">
+            <button className="btn sec" type="button" onClick={abrirEdicao}>Editar aluno</button>
             <Link className="btn sec" href="/alunos">Todos os alunos</Link>
           </div>
         </section>
+
+        {editando && (
+          <form className="card" onSubmit={salvarEdicao} style={{ marginBottom: 16 }}>
+            <h2>Editar aluno</h2>
+            <div className="formgrid" style={{ marginTop: 12 }}>
+              <label className="f full">Nome
+                <input className="in" value={eNome} onChange={(e) => setENome(e.target.value)} required maxLength={120} />
+              </label>
+              <label className="f">Contato (telefone ou e-mail)
+                <input className="in" value={eContato} onChange={(e) => setEContato(e.target.value)} maxLength={120} />
+              </label>
+              <label className="f">Altura (m)
+                <input className="in" inputMode="decimal" placeholder="1,65" value={eAltura} onChange={(e) => setEAltura(e.target.value)} />
+              </label>
+              <label className="f">Objetivo
+                <input className="in" value={eObjetivo} onChange={(e) => setEObjetivo(e.target.value)} maxLength={160} />
+              </label>
+              <label className="f">Situação
+                <select className="in" value={eStatus} onChange={(e) => setEStatus(e.target.value as StatusAluno)}>
+                  {(Object.keys(STATUS) as StatusAluno[]).map((k) => (
+                    <option key={k} value={k}>{STATUS[k].rotulo}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="f full">Observações
+                <textarea className="in" value={eObs} onChange={(e) => setEObs(e.target.value)} maxLength={500} />
+              </label>
+            </div>
+            {erroEd && <p className="msg erro" role="alert">{erroEd}</p>}
+            {confirmaAluno && (
+              <p className="msg erro" role="alert">
+                Isso apaga também as avaliações e os treinos deste aluno e não dá para desfazer. Clique em “Confirmar exclusão” para continuar.
+              </p>
+            )}
+            <div className="formacts">
+              <button className="btn" type="submit" disabled={salvandoEd}>{salvandoEd ? "Salvando..." : "Salvar alterações"}</button>
+              <button className="btn sec" type="button" onClick={() => { setEditando(false); setConfirmaAluno(false); }}>Cancelar</button>
+              <button className="ghost danger" type="button" onClick={excluirAluno} style={{ marginLeft: "auto" }}>
+                {confirmaAluno ? "Confirmar exclusão" : "Excluir aluno"}
+              </button>
+            </div>
+          </form>
+        )}
 
         <section className="stats" aria-label="Indicadores atuais">
           <div className="card stat"><span>Peso atual</span><strong>{ultimoValor("peso_kg") == null ? "—" : `${fmt(ultimoValor("peso_kg"))} kg`}</strong></div>
@@ -235,7 +363,7 @@ function PerfilConteudo() {
               <div style={{ overflowX: "auto" }}>
                 <table className="tbl">
                   <thead>
-                    <tr><th>Data</th><th>Peso</th><th>Gordura</th><th>Massa muscular</th></tr>
+                    <tr><th>Data</th><th>Peso</th><th>Gordura</th><th>Massa muscular</th><th></th></tr>
                   </thead>
                   <tbody>
                     {[...avaliacoes].reverse().map((a) => (
@@ -244,6 +372,11 @@ function PerfilConteudo() {
                         <td>{a.peso_kg == null ? "—" : `${fmt(a.peso_kg)} kg`}</td>
                         <td>{a.gordura_pct == null ? "—" : `${fmt(a.gordura_pct)}%`}</td>
                         <td>{a.massa_muscular_kg == null ? "—" : `${fmt(a.massa_muscular_kg)} kg`}</td>
+                        <td>
+                          <button className="ghost" type="button" onClick={() => removerAvaliacao(a.id)}>
+                            {confirmaAval === a.id ? "Confirmar" : "Remover"}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -169,3 +169,5 @@ a.tab { text-decoration: none; }
 .formacts { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 @media (max-width: 900px) { .formgrid { grid-template-columns: 1fr; } }
+.ghost.danger { color: #f07178; border-color: rgba(240, 113, 120, 0.4); }
+.ghost.danger:hover { border-color: #f07178; color: #f07178; }
