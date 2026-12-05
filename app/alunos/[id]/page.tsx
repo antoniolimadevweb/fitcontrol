@@ -15,6 +15,7 @@ const METRICAS = {
 type Metrica = keyof typeof METRICAS;
 type Campo = (typeof METRICAS)[Metrica]["campo"];
 type Ponto = { rotulo: string; valor: number };
+type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null };
 type Treino = {
   id: string;
   nome: string;
@@ -75,6 +76,7 @@ function PerfilConteudo() {
   const [aluno, setAluno] = useState<Aluno | null>(null);
   const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
   const [treinos, setTreinos] = useState<Treino[]>([]);
+  const [registros, setRegistros] = useState<Registro[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [metrica, setMetrica] = useState<Metrica>("peso");
   const [data, setData] = useState("");
@@ -99,7 +101,7 @@ function PerfilConteudo() {
 
   async function carregar() {
     const supabase = criarClienteNavegador();
-    const [al, av, tr] = await Promise.all([
+    const [al, av, tr, lg] = await Promise.all([
       supabase.from("students").select("*").eq("id", id).maybeSingle(),
       supabase
         .from("assessments")
@@ -112,10 +114,18 @@ function PerfilConteudo() {
         .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s)")
         .eq("student_id", id)
         .order("created_at", { ascending: false }),
+      supabase
+        .from("workout_logs")
+        .select("id,data,observacao,workout_id")
+        .eq("student_id", id)
+        .order("data", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(60),
     ]);
     setAluno(al.error ? null : (al.data as Aluno | null));
     setAvaliacoes(av.error ? [] : ((av.data ?? []) as Avaliacao[]));
     setTreinos(tr.error ? [] : ((tr.data ?? []) as Treino[]));
+    setRegistros(lg.error ? [] : ((lg.data ?? []) as Registro[]));
     setCarregando(false);
   }
 
@@ -490,6 +500,31 @@ function PerfilConteudo() {
               {t.orientacoes && <p className="sub" style={{ margin: "10px 0 0" }}>{t.orientacoes}</p>}
             </div>
           ))}
+        </section>
+
+        <section className="card" style={{ marginTop: 16 }}>
+          <div className="head">
+            <div>
+              <h2>Treinos realizados</h2>
+              <p className="sub" style={{ margin: 0 }}>
+                {aluno.user_id
+                  ? `${registros.filter((r) => new Date(`${r.data}T00:00:00`) >= new Date(Date.now() - 30 * 86400000)).length} registros nos últimos 30 dias`
+                  : "O aluno ainda não tem acesso ao painel, por isso não há registros."}
+              </p>
+            </div>
+          </div>
+          <ul className="list">
+            {registros.length === 0 && <li className="empty">Nenhum treino registrado pelo aluno ainda.</li>}
+            {registros.slice(0, 10).map((r) => (
+              <li key={r.id}>
+                <div className="who">
+                  <b>{r.workout_id ? treinos.find((t) => t.id === r.workout_id)?.nome ?? "Treino" : "Treino livre"}</b>
+                  {r.observacao && <small style={{ color: "var(--muted)" }}>{r.observacao}</small>}
+                </div>
+                <span className="date">{dataBR(r.data)}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       </main>
     </div>

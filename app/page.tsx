@@ -4,9 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "./Sidebar";
 import { criarClienteNavegador } from "./lib/supabase";
-import { STATUS, iniciais, type StatusAluno } from "./lib/alunos";
+import { STATUS, dataBR, iniciais, type StatusAluno } from "./lib/alunos";
 
 type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null };
+type Atividade = {
+  id: string;
+  data: string;
+  observacao: string | null;
+  student_id: string;
+  students: { nome: string } | null;
+  workouts: { nome: string } | null;
+};
 
 const ICONES = {
   alunos: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6",
@@ -18,20 +26,28 @@ export default function Home() {
   const [nome, setNome] = useState("");
   const [alunos, setAlunos] = useState<Resumo[]>([]);
   const [totais, setTotais] = useState({ avaliacoes: 0, treinos: 0 });
+  const [atividades, setAtividades] = useState<Atividade[]>([]);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     (async () => {
       const supabase = criarClienteNavegador();
-      const [usuario, al, av, tr] = await Promise.all([
+      const [usuario, al, av, tr, lg] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from("students").select("id,nome,status,objetivo").order("created_at", { ascending: false }),
         supabase.from("assessments").select("id", { count: "exact", head: true }),
         supabase.from("workouts").select("id", { count: "exact", head: true }),
+        supabase
+          .from("workout_logs")
+          .select("id,data,observacao,student_id,students(nome),workouts(nome)")
+          .order("data", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(8),
       ]);
       setNome(usuario.data.user?.user_metadata?.nome ?? "");
       setAlunos((al.data ?? []) as Resumo[]);
       setTotais({ avaliacoes: av.count ?? 0, treinos: tr.count ?? 0 });
+      setAtividades(lg.error ? [] : ((lg.data ?? []) as unknown as Atividade[]));
       setCarregando(false);
     })();
   }, []);
@@ -86,6 +102,29 @@ export default function Home() {
                   <span className={`st ${STATUS[a.status].cor}`}>{STATUS[a.status].rotulo}</span>
                 </div>
                 <Link className="ghost" href={`/alunos/${a.id}`}>Ver perfil</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="card" style={{ marginTop: 16 }}>
+          <h2>Atividade recente</h2>
+          <p className="sub">Treinos que os alunos registraram</p>
+          <ul className="list">
+            {!carregando && atividades.length === 0 && (
+              <li className="empty">Quando os alunos registrarem treinos, eles aparecem aqui.</li>
+            )}
+            {atividades.map((a) => (
+              <li key={a.id}>
+                <div className="av">{iniciais(a.students?.nome ?? "?")}</div>
+                <div className="who">
+                  <b>{a.students?.nome ?? "Aluno"}</b>
+                  <small style={{ color: "var(--muted)" }}>
+                    {a.workouts?.nome ?? "Treino livre"}{a.observacao ? ` · ${a.observacao}` : ""}
+                  </small>
+                </div>
+                <span className="date">{dataBR(a.data)}</span>
+                <Link className="ghost" href={`/alunos/${a.student_id}`}>Ver perfil</Link>
               </li>
             ))}
           </ul>
