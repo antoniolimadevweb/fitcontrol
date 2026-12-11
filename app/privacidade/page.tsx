@@ -3,7 +3,7 @@ import Link from "next/link";
 // MODELO INICIAL de política de privacidade e termos de uso.
 // Troque os trechos entre [COLCHETES] e peça uma revisão jurídica antes do uso comercial.
 
-export const metadata = { title: "Termos e privacidade – FitControl" };
+export const metadata = { title: "Termos e privacidade – TreinoJunto" };
 
 export default function Privacidade() {
   return (
@@ -14,7 +14,7 @@ export default function Privacidade() {
 
       <h2>1. Quem somos</h2>
       <p>
-        O FitControl é uma plataforma para personal trainers acompanharem seus alunos, operada por
+        O TreinoJunto é uma plataforma para personal trainers acompanharem seus alunos, operada por
         [ANTÔNIO LIMA]. Contato para assuntos de privacidade: [antoniolimadevweb@gmail.com].
       </p>
 

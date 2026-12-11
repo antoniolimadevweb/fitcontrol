@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { criarClienteNavegador } from "../lib/supabase";
+import TemaToggle from "../TemaToggle";
 import { dataBR, fmt, hoje, type Avaliacao } from "../lib/alunos";
 import Grafico, { type Ponto } from "./Grafico";
 
@@ -121,12 +122,15 @@ export default function PainelAluno() {
   const cabecalho = (
     <header className="topo">
       <div className="logo">
-        <svg viewBox="0 0 32 32" fill="none" stroke="#35D995" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
           <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
         </svg>
-        <span>Fit<b>Control</b></span>
+        <span>Treino<b>Junto</b></span>
       </div>
-      <button className="ghost" type="button" onClick={sair}>Sair</button>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <TemaToggle />
+        <button className="ghost" type="button" onClick={sair}>Sair</button>
+      </div>
     </header>
   );
 

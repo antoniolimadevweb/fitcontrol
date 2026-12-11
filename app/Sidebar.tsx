@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { criarClienteNavegador } from "./lib/supabase";
+import TemaToggle from "./TemaToggle";
 
 const NAV = [
   { t: "Dashboard", href: "/", d: "M3 11l9-8 9 8M5 10v10h14V10" },
@@ -25,10 +26,10 @@ export default function Sidebar() {
   return (
     <aside className="side">
       <div className="logo">
-        <svg viewBox="0 0 32 32" fill="none" stroke="#35D995" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
           <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
         </svg>
-        <span>Fit<b>Control</b></span>
+        <span>Treino<b>Junto</b></span>
       </div>
       <nav className="nav" aria-label="Principal">
         {NAV.map((n) => (
@@ -40,6 +41,7 @@ export default function Sidebar() {
           </Link>
         ))}
       </nav>
+      <TemaToggle className="tema-side" />
       <div className="me">
         <div className="av">PT</div>
         <div><b>Personal Trainer</b><button type="button" className="sair" onClick={sair}>Sair</button></div>
