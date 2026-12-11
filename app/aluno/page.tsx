@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { criarClienteNavegador } from "../lib/supabase";
 import TemaToggle from "../TemaToggle";
+import Descanso from "../Descanso";
+import VideoExercicio from "../VideoExercicio";
 import { dataBR, fmt, hoje, type Avaliacao } from "../lib/alunos";
 import Grafico, { type Ponto } from "./Grafico";
 
@@ -13,7 +15,7 @@ type Treino = {
   nome: string;
   dia_semana: string | null;
   orientacoes: string | null;
-  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null }[];
+  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null; video_slug: string | null }[];
 };
 type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null };
 
@@ -54,7 +56,7 @@ export default function PainelAluno() {
     const [tr, av, lg] = await Promise.all([
       supabase
         .from("workouts")
-        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s)")
+        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug)")
         .order("created_at", { ascending: false }),
       supabase
         .from("assessments")
@@ -183,13 +185,18 @@ export default function PainelAluno() {
               </div>
               <ul className="list">
                 {[...t.workout_exercises].sort((a, b) => a.ordem - b.ordem).map((e) => (
-                  <li key={e.id}>
+                  <li key={e.id} style={{ flexWrap: "wrap" }}>
                     <div className="who"><b>{e.nome}</b></div>
                     <span className="date">
                       {e.series ?? "—"} x {e.repeticoes ?? "—"}
                       {e.carga_kg != null ? ` · ${fmt(e.carga_kg)} kg` : ""}
-                      {e.descanso_s != null ? ` · descanso ${e.descanso_s}s` : ""}
                     </span>
+                    {(e.descanso_s != null || e.video_slug) && (
+                      <div style={{ flexBasis: "100%", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        {e.descanso_s != null && <Descanso segundos={e.descanso_s} />}
+                        {e.video_slug && <VideoExercicio slug={e.video_slug} nome={e.nome} />}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

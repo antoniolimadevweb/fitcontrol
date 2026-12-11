@@ -219,3 +219,14 @@ a.tab { text-decoration: none; }
   .tema-side { margin-top: 0; padding: 8px; flex: none; }
   .tema-side span { display: none; }
 }
+
+/* ---------- Vídeos e cronômetro de descanso ---------- */
+.pilula { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+.pilula:hover { border-color: var(--accent); color: var(--accent); }
+.pilula svg { width: 16px; height: 16px; flex: none; }
+.pilula b { font-variant-numeric: tabular-nums; }
+.pilula[data-estado="rodando"] { border-color: var(--accent); color: var(--accent); }
+.pilula[data-estado="pronto"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.video-ex { flex-basis: 100%; width: 100%; max-height: 340px; border-radius: 12px; background: #000; display: block; margin-top: 4px; }
+.custom { display: flex; gap: 8px; margin-top: 12px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

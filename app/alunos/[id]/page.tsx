@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Sidebar from "../../Sidebar";
+import VideoExercicio from "../../VideoExercicio";
 import { criarClienteNavegador } from "../../lib/supabase";
 import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao, type StatusAluno } from "../../lib/alunos";
 
@@ -21,7 +22,7 @@ type Treino = {
   nome: string;
   dia_semana: string | null;
   orientacoes: string | null;
-  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null }[];
+  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null; video_slug: string | null }[];
 };
 
 function Grafico({ pontos, rotulo, unidade }: { pontos: Ponto[]; rotulo: string; unidade: string }) {
@@ -111,7 +112,7 @@ function PerfilConteudo() {
         .order("created_at", { ascending: true }),
       supabase
         .from("workouts")
-        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s)")
+        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug)")
         .eq("student_id", id)
         .order("created_at", { ascending: false }),
       supabase
@@ -487,13 +488,18 @@ function PerfilConteudo() {
               </div>
               <ul className="list">
                 {[...t.workout_exercises].sort((a, b) => a.ordem - b.ordem).map((e) => (
-                  <li key={e.id}>
+                  <li key={e.id} style={{ flexWrap: "wrap" }}>
                     <div className="who"><b>{e.nome}</b></div>
                     <span className="date">
                       {e.series ?? "—"} x {e.repeticoes ?? "—"}
                       {e.carga_kg != null ? ` · ${fmt(e.carga_kg)} kg` : ""}
-                      {e.descanso_s != null ? ` · ${e.descanso_s}s` : ""}
+                      {e.descanso_s != null ? ` · descanso ${e.descanso_s}s` : ""}
                     </span>
+                    {e.video_slug && (
+                      <div style={{ flexBasis: "100%", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <VideoExercicio slug={e.video_slug} nome={e.nome} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

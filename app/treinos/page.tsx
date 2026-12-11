@@ -3,28 +3,21 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "../Sidebar";
+import Descanso from "../Descanso";
 import { criarClienteNavegador } from "../lib/supabase";
 import { paraNumero } from "../lib/alunos";
+import { BIBLIOTECA, GRUPOS, normalizar, urlVideo } from "../lib/exercicios";
 
-type Campo = "s" | "r" | "c" | "d";
-type Exercicio = { n: string; g: string; s: string; r: string; c: string; d: string };
+type Campo = "s" | "r" | "c";
+type Exercicio = { n: string; g: string; slug: string | null; s: string; r: string; c: string; d: "60" | "90" };
 type AlunoOpcao = { id: string; nome: string };
 type TreinoSalvo = { id: string; nome: string; dia_semana: string | null; workout_exercises: { id: string }[] };
 
-const CATALOGO: [string, string][] = [
-  ["Supino reto", "Peito"], ["Supino inclinado", "Peito"], ["Crucifixo", "Peito"],
-  ["Tríceps na polia", "Braços"], ["Tríceps testa", "Braços"], ["Rosca direta", "Braços"],
-  ["Puxada frontal", "Costas"], ["Remada curvada", "Costas"],
-  ["Agachamento livre", "Pernas"], ["Leg press", "Pernas"], ["Cadeira extensora", "Pernas"],
-  ["Desenvolvimento", "Ombros"], ["Elevação lateral", "Ombros"],
-];
-const GRUPOS = ["Todos", "Peito", "Costas", "Pernas", "Ombros", "Braços"];
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const CAMPOS: { k: Campo; l: string; ph?: string; step?: string }[] = [
   { k: "s", l: "Séries" },
   { k: "r", l: "Repetições" },
   { k: "c", l: "Carga (kg)", ph: "Livre", step: "0.5" },
-  { k: "d", l: "Descanso (s)", step: "5" },
 ];
 
 function Seta({ d }: { d: string }) {
@@ -47,6 +40,8 @@ export default function MontarTreino() {
   const [obs, setObs] = useState("");
   const [busca, setBusca] = useState("");
   const [grupo, setGrupo] = useState("Todos");
+  const [previa, setPrevia] = useState<string | null>(null);
+  const [personalizado, setPersonalizado] = useState("");
   const [aviso, setAviso] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -74,16 +69,16 @@ export default function MontarTreino() {
   }, [alunoId]);
 
   const totalSeries = ficha.reduce((soma, e) => soma + (Number(e.s) || 0), 0);
-  const catalogo = CATALOGO.filter(
-    ([n, g]) => (grupo === "Todos" || g === grupo) && n.toLowerCase().includes(busca.trim().toLowerCase())
+  const catalogo = BIBLIOTECA.filter(
+    (x) => (grupo === "Todos" || x.grupo === grupo) && normalizar(x.nome).includes(normalizar(busca.trim()))
   );
 
   function mostrarAviso(msg: string) {
     setAviso(msg);
     setTimeout(() => setAviso(""), 2800);
   }
-  function adicionar(n: string, g: string) {
-    setFicha([...ficha, { n, g, s: "3", r: "12", c: "", d: "60" }]);
+  function adicionar(n: string, g: string, slug: string | null) {
+    setFicha([...ficha, { n, g, slug, s: "3", r: "12", c: "", d: "60" }]);
   }
   function mover(i: number, delta: number) {
     const nova = [...ficha];
@@ -92,6 +87,9 @@ export default function MontarTreino() {
   }
   function atualizar(i: number, k: Campo, valor: string) {
     setFicha(ficha.map((e, idx) => (idx === i ? { ...e, [k]: valor } : e)));
+  }
+  function atualizarDescanso(i: number, valor: "60" | "90") {
+    setFicha(ficha.map((e, idx) => (idx === i ? { ...e, d: valor } : e)));
   }
 
   async function salvar() {
@@ -102,15 +100,18 @@ export default function MontarTreino() {
     const linhas = [];
     for (let i = 0; i < ficha.length; i++) {
       const e = ficha[i];
-      const s = paraNumero(e.s), r = paraNumero(e.r), c = paraNumero(e.c), d = paraNumero(e.d);
-      const inteiroOk = (v: number | null, max: number) => v === null || (Number.isInteger(v) && v >= 0 && v <= max);
-      if (s === null || r === null || !inteiroOk(s, 99) || !inteiroOk(r, 999) || s < 1 || r < 1) {
+      const s = paraNumero(e.s), r = paraNumero(e.r), c = paraNumero(e.c);
+      const inteiroOk = (v: number | null, max: number) => v !== null && Number.isInteger(v) && v >= 1 && v <= max;
+      if (!inteiroOk(s, 99) || !inteiroOk(r, 999)) {
         return mostrarAviso(`Confira séries e repetições de ${e.n}`);
       }
-      if (!inteiroOk(d, 3600) || (c !== null && (Number.isNaN(c) || c < 0 || c > 1000))) {
-        return mostrarAviso(`Confira carga e descanso de ${e.n}`);
+      if (c !== null && (Number.isNaN(c) || c < 0 || c > 1000)) {
+        return mostrarAviso(`Confira a carga de ${e.n}`);
       }
-      linhas.push({ ordem: i, nome: e.n, grupo: e.g, series: s, repeticoes: r, carga_kg: c, descanso_s: d });
+      linhas.push({
+        ordem: i, nome: e.n, grupo: e.g, video_slug: e.slug,
+        series: s, repeticoes: r, carga_kg: c, descanso_s: Number(e.d),
+      });
     }
 
     setSalvando(true);
@@ -205,10 +206,10 @@ export default function MontarTreino() {
             </div>
 
             {ficha.length === 0 && (
-              <div className="vazio">A ficha está vazia. Escolha exercícios no catálogo ao lado.</div>
+              <div className="vazio">A ficha está vazia. Escolha exercícios na biblioteca ao lado.</div>
             )}
             {ficha.map((e, i) => (
-              <div className="ex" key={e.n}>
+              <div className="ex" key={`${e.n}-${i}`}>
                 <div className="ex-h">
                   <span className="pos">{i + 1}</span>
                   <b>{e.n}<small>{e.g}</small></b>
@@ -231,6 +232,16 @@ export default function MontarTreino() {
                       />
                     </label>
                   ))}
+                  <label className="f">Descanso
+                    <select className="in" value={e.d} onChange={(ev) => atualizarDescanso(i, ev.target.value as "60" | "90")}>
+                      <option value="60">60 segundos</option>
+                      <option value="90">90 segundos</option>
+                    </select>
+                  </label>
+                </div>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+                  <Descanso segundos={Number(e.d)} />
+                  <small style={{ color: "var(--muted)" }}>Teste o cronômetro como o aluno vai ver.</small>
                 </div>
               </div>
             ))}
@@ -244,14 +255,14 @@ export default function MontarTreino() {
           </section>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <section className="card" aria-label="Catálogo de exercícios">
-              <h2>Catálogo de exercícios</h2>
-              <p className="sub">Busque e adicione à ficha</p>
+            <section className="card" aria-label="Biblioteca de exercícios">
+              <h2>Biblioteca de exercícios</h2>
+              <p className="sub">Com vídeo de demonstração. Busque e adicione à ficha.</p>
               <input
                 className="in" type="search" placeholder="Buscar exercício" aria-label="Buscar exercício"
                 value={busca} onChange={(e) => setBusca(e.target.value)}
               />
-              <div className="chips" role="group" aria-label="Filtrar por grupo muscular">
+              <div className="chips" role="group" aria-label="Filtrar por grupo">
                 {GRUPOS.map((g) => (
                   <button key={g} type="button" className="chip" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{g}</button>
                 ))}
@@ -260,18 +271,42 @@ export default function MontarTreino() {
                 {catalogo.length === 0 && (
                   <li className="n" style={{ color: "var(--muted)" }}>Nenhum exercício encontrado. Tente outro nome ou grupo.</li>
                 )}
-                {catalogo.map(([n, g]) => {
-                  const jaNaFicha = ficha.some((e) => e.n === n);
+                {catalogo.map((x) => {
+                  const jaNaFicha = ficha.some((e) => e.slug === x.slug);
+                  const aberto = previa === x.slug;
                   return (
-                    <li key={n}>
-                      <div className="n">{n}<small>{g}</small></div>
-                      <button className="add" type="button" disabled={jaNaFicha} onClick={() => adicionar(n, g)}>
+                    <li key={x.slug} style={{ flexWrap: "wrap" }}>
+                      <div className="n">{x.nome}<small>{x.grupo}</small></div>
+                      <button className="ghost" type="button" aria-expanded={aberto} onClick={() => setPrevia(aberto ? null : x.slug)}>
+                        {aberto ? "Ocultar" : "Vídeo"}
+                      </button>
+                      <button className="add" type="button" disabled={jaNaFicha} onClick={() => adicionar(x.nome, x.grupo, x.slug)}>
                         {jaNaFicha ? "Na ficha" : "Adicionar"}
                       </button>
+                      {aberto && (
+                        <video className="video-ex" src={urlVideo(x.slug)} autoPlay muted loop playsInline controls preload="metadata" aria-label={`Demonstração: ${x.nome}`} />
+                      )}
                     </li>
                   );
                 })}
               </ul>
+              <div className="custom">
+                <input
+                  className="in" placeholder="Outro exercício (sem vídeo)" aria-label="Nome de outro exercício"
+                  value={personalizado} onChange={(e) => setPersonalizado(e.target.value)} maxLength={80}
+                />
+                <button
+                  className="add" type="button"
+                  onClick={() => {
+                    const n = personalizado.trim();
+                    if (!n) return;
+                    adicionar(n, "Outro", null);
+                    setPersonalizado("");
+                  }}
+                >
+                  Adicionar
+                </button>
+              </div>
             </section>
 
             <section className="card" aria-label="Treinos salvos do aluno">
