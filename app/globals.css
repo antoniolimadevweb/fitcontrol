@@ -239,3 +239,7 @@ a.tab { text-decoration: none; }
   .topo-mobile b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topo-mobile .av { width: 32px; height: 32px; font-size: 12px; }
 }
+
+/* ---------- Início e fim do treino ---------- */
+.fase { display: flex; flex-direction: column; gap: 12px; }
+.cronometro { font-size: 48px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.1; }

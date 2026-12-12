@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Sidebar from "../../Sidebar";
 import VideoExercicio from "../../VideoExercicio";
+import { duracaoTexto, rotuloEsforco } from "../../lib/esforco";
 import { criarClienteNavegador } from "../../lib/supabase";
 import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao, type StatusAluno } from "../../lib/alunos";
 
@@ -16,7 +17,7 @@ const METRICAS = {
 type Metrica = keyof typeof METRICAS;
 type Campo = (typeof METRICAS)[Metrica]["campo"];
 type Ponto = { rotulo: string; valor: number };
-type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null };
+type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null; duracao_s: number | null; esforco: number | null };
 type Treino = {
   id: string;
   nome: string;
@@ -117,7 +118,7 @@ function PerfilConteudo() {
         .order("created_at", { ascending: false }),
       supabase
         .from("workout_logs")
-        .select("id,data,observacao,workout_id")
+        .select("id,data,observacao,workout_id,duracao_s,esforco")
         .eq("student_id", id)
         .order("data", { ascending: false })
         .order("created_at", { ascending: false })
@@ -525,7 +526,11 @@ function PerfilConteudo() {
               <li key={r.id}>
                 <div className="who">
                   <b>{r.workout_id ? treinos.find((t) => t.id === r.workout_id)?.nome ?? "Treino" : "Treino livre"}</b>
-                  {r.observacao && <small style={{ color: "var(--muted)" }}>{r.observacao}</small>}
+                  {[duracaoTexto(r.duracao_s), rotuloEsforco(r.esforco), r.observacao].some(Boolean) && (
+                    <small style={{ color: "var(--muted)" }}>
+                      {[duracaoTexto(r.duracao_s), rotuloEsforco(r.esforco), r.observacao].filter(Boolean).join(" · ")}
+                    </small>
+                  )}
                 </div>
                 <span className="date">{dataBR(r.data)}</span>
               </li>

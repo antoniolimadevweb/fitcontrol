@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { criarClienteNavegador } from "../lib/supabase";
 import TemaToggle from "../TemaToggle";
 import Descanso from "../Descanso";
+import RegistrarTreino, { type Registro } from "./RegistrarTreino";
 import VideoExercicio from "../VideoExercicio";
-import { dataBR, fmt, hoje, type Avaliacao } from "../lib/alunos";
+import { dataBR, fmt, type Avaliacao } from "../lib/alunos";
 import Grafico, { type Ponto } from "./Grafico";
 
 type AlunoLogado = { id: string; nome: string };
@@ -17,7 +18,6 @@ type Treino = {
   orientacoes: string | null;
   workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null; video_slug: string | null }[];
 };
-type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null };
 
 const METRICAS = {
   peso: { rotulo: "Peso", unidade: "kg", campo: "peso_kg" },
@@ -38,11 +38,6 @@ export default function PainelAluno() {
   const [codigo, setCodigo] = useState("");
   const [erroCodigo, setErroCodigo] = useState("");
   const [vinculando, setVinculando] = useState(false);
-  const [treinoId, setTreinoId] = useState("");
-  const [data, setData] = useState("");
-  const [obs, setObs] = useState("");
-  const [erroReg, setErroReg] = useState("");
-  const [salvandoReg, setSalvandoReg] = useState(false);
 
   async function carregar() {
     const supabase = criarClienteNavegador();
@@ -65,7 +60,7 @@ export default function PainelAluno() {
         .order("created_at", { ascending: true }),
       supabase
         .from("workout_logs")
-        .select("id,data,observacao,workout_id")
+        .select("id,data,observacao,workout_id,duracao_s,esforco")
         .order("data", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(10),
@@ -77,7 +72,6 @@ export default function PainelAluno() {
   }
 
   useEffect(() => {
-    setData(hoje());
     carregar();
   }, []);
 
@@ -98,26 +92,6 @@ export default function PainelAluno() {
       return;
     }
     setCarregando(true);
-    await carregar();
-  }
-
-  async function registrar(e: FormEvent) {
-    e.preventDefault();
-    if (!aluno) return;
-    setErroReg("");
-    setSalvandoReg(true);
-    const { error } = await criarClienteNavegador().from("workout_logs").insert({
-      student_id: aluno.id,
-      workout_id: treinoId || null,
-      data: data || hoje(),
-      observacao: obs.trim() || null,
-    });
-    setSalvandoReg(false);
-    if (error) {
-      setErroReg("Não foi possível registrar. Tente novamente.");
-      return;
-    }
-    setObs("");
     await carregar();
   }
 
@@ -159,7 +133,6 @@ export default function PainelAluno() {
     );
   }
 
-  const nomesTreino = new Map(treinos.map((t) => [t.id, t.nome]));
   const serie = (campo: Campo): Ponto[] =>
     avaliacoes.filter((a) => a[campo] != null).map((a) => ({ rotulo: dataBR(a.data).slice(0, 5), valor: Number(a[campo]) }));
   const { rotulo, unidade, campo } = METRICAS[metrica];
@@ -205,40 +178,12 @@ export default function PainelAluno() {
           ))}
         </section>
 
-        <section className="card">
-          <h2>Registrar treino feito</h2>
-          <p className="sub">Conte ao seu personal o que você treinou.</p>
-          <form onSubmit={registrar} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="formgrid">
-              <label className="f">Treino
-                <select className="in" value={treinoId} onChange={(e) => setTreinoId(e.target.value)}>
-                  <option value="">Treino livre (sem ficha)</option>
-                  {treinos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
-                </select>
-              </label>
-              <label className="f">Data
-                <input className="in" type="date" value={data} onChange={(e) => setData(e.target.value)} required />
-              </label>
-              <label className="f full">Como foi? (opcional)
-                <textarea className="in" value={obs} onChange={(e) => setObs(e.target.value)} maxLength={300} />
-              </label>
-            </div>
-            {erroReg && <p className="msg erro" role="alert">{erroReg}</p>}
-            <div><button className="btn" type="submit" disabled={salvandoReg}>{salvandoReg ? "Salvando..." : "Registrar"}</button></div>
-          </form>
-          <ul className="list" style={{ marginTop: 14 }}>
-            {registros.length === 0 && <li className="empty">Nenhum treino registrado ainda.</li>}
-            {registros.map((r) => (
-              <li key={r.id}>
-                <div className="who">
-                  <b>{r.workout_id ? nomesTreino.get(r.workout_id) ?? "Treino" : "Treino livre"}</b>
-                  {r.observacao && <small style={{ color: "var(--muted)" }}>{r.observacao}</small>}
-                </div>
-                <span className="date">{dataBR(r.data)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <RegistrarTreino
+          alunoId={aluno.id}
+          treinos={treinos.map((t) => ({ id: t.id, nome: t.nome }))}
+          registros={registros}
+          onSalvo={carregar}
+        />
 
         <section className="card">
           <div className="head">

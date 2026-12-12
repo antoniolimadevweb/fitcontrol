@@ -5,12 +5,15 @@ import Link from "next/link";
 import Sidebar from "./Sidebar";
 import { criarClienteNavegador } from "./lib/supabase";
 import { STATUS, dataBR, iniciais, type StatusAluno } from "./lib/alunos";
+import { duracaoTexto, rotuloEsforco } from "./lib/esforco";
 
 type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null };
 type Atividade = {
   id: string;
   data: string;
   observacao: string | null;
+  duracao_s: number | null;
+  esforco: number | null;
   student_id: string;
   students: { nome: string } | null;
   workouts: { nome: string } | null;
@@ -39,7 +42,7 @@ export default function Home() {
         supabase.from("workouts").select("id", { count: "exact", head: true }),
         supabase
           .from("workout_logs")
-          .select("id,data,observacao,student_id,students(nome),workouts(nome)")
+          .select("id,data,observacao,duracao_s,esforco,student_id,students(nome),workouts(nome)")
           .order("data", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(8),
@@ -120,7 +123,7 @@ export default function Home() {
                 <div className="who">
                   <b>{a.students?.nome ?? "Aluno"}</b>
                   <small style={{ color: "var(--muted)" }}>
-                    {a.workouts?.nome ?? "Treino livre"}{a.observacao ? ` · ${a.observacao}` : ""}
+                    {[a.workouts?.nome ?? "Treino livre", duracaoTexto(a.duracao_s), rotuloEsforco(a.esforco), a.observacao].filter(Boolean).join(" · ")}
                   </small>
                 </div>
                 <span className="date">{dataBR(a.data)}</span>
