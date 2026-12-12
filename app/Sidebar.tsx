@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { criarClienteNavegador } from "./lib/supabase";
+import { iniciais } from "./lib/alunos";
 import TemaToggle from "./TemaToggle";
 
 const NAV = [
@@ -16,6 +18,13 @@ const NAV = [
 export default function Sidebar() {
   const path = usePathname();
   const router = useRouter();
+  const [nome, setNome] = useState("");
+
+  useEffect(() => {
+    criarClienteNavegador()
+      .auth.getUser()
+      .then(({ data }) => setNome(data.user?.user_metadata?.nome ?? ""));
+  }, []);
 
   async function sair() {
     await criarClienteNavegador().auth.signOut();
@@ -23,29 +32,39 @@ export default function Sidebar() {
     router.refresh();
   }
 
+  const nomeExibido = nome || "Personal Trainer";
+  const sigla = nome ? iniciais(nome) : "PT";
+
   return (
-    <aside className="side">
-      <div className="logo">
-        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-          <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
-        </svg>
-        <span>Treino<b>Junto</b></span>
+    <>
+      <div className="topo-mobile">
+        <div className="av">{sigla}</div>
+        <b>{nomeExibido}</b>
+        <button type="button" className="ghost" onClick={sair}>Sair</button>
       </div>
-      <nav className="nav" aria-label="Principal">
-        {NAV.map((n) => (
-          <Link key={n.t} href={n.href} aria-current={(n.href === "/" ? path === "/" : path.startsWith(n.href)) ? "page" : undefined}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={n.d} />
-            </svg>
-            {n.t}
-          </Link>
-        ))}
-      </nav>
-      <TemaToggle className="tema-side" />
-      <div className="me">
-        <div className="av">PT</div>
-        <div><b>Personal Trainer</b><button type="button" className="sair" onClick={sair}>Sair</button></div>
-      </div>
-    </aside>
+      <aside className="side">
+        <div className="logo">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+            <path d="M5 11v10M9 8v16M27 11v10M23 8v16M9 16h14" />
+          </svg>
+          <span>Treino<b>Junto</b></span>
+        </div>
+        <nav className="nav" aria-label="Principal">
+          {NAV.map((n) => (
+            <Link key={n.t} href={n.href} aria-current={(n.href === "/" ? path === "/" : path.startsWith(n.href)) ? "page" : undefined}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={n.d} />
+              </svg>
+              {n.t}
+            </Link>
+          ))}
+        </nav>
+        <TemaToggle className="tema-side" />
+        <div className="me">
+          <div className="av">{sigla}</div>
+          <div><b>{nomeExibido}</b><button type="button" className="sair" onClick={sair}>Sair</button></div>
+        </div>
+      </aside>
+    </>
   );
 }

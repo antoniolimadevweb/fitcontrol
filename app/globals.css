@@ -230,3 +230,12 @@ a.tab { text-decoration: none; }
 .video-ex { flex-basis: 100%; width: 100%; max-height: 340px; border-radius: 12px; background: #000; display: block; margin-top: 4px; }
 .custom { display: flex; gap: 8px; margin-top: 12px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Perfil e botão Sair no celular ---------- */
+.topo-mobile { display: none; }
+.me b { display: block; }
+@media (max-width: 900px) {
+  .topo-mobile { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .topo-mobile b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topo-mobile .av { width: 32px; height: 32px; font-size: 12px; }
+}
