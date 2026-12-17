@@ -17,7 +17,7 @@ const METRICAS = {
 type Metrica = keyof typeof METRICAS;
 type Campo = (typeof METRICAS)[Metrica]["campo"];
 type Ponto = { rotulo: string; valor: number };
-type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null; duracao_s: number | null; esforco: number | null };
+type Registro = { id: string; data: string; observacao: string | null; workout_id: string | null; duracao_s: number | null; esforco: number | null; cargas: { nome: string; kg: number }[] | null };
 type Treino = {
   id: string;
   nome: string;
@@ -79,6 +79,7 @@ function PerfilConteudo() {
   const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
   const [treinos, setTreinos] = useState<Treino[]>([]);
   const [registros, setRegistros] = useState<Registro[]>([]);
+  const [pesos, setPesos] = useState<{ data: string; peso_kg: number }[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [metrica, setMetrica] = useState<Metrica>("peso");
   const [data, setData] = useState("");
@@ -103,7 +104,7 @@ function PerfilConteudo() {
 
   async function carregar() {
     const supabase = criarClienteNavegador();
-    const [al, av, tr, lg] = await Promise.all([
+    const [al, av, tr, lg, pw] = await Promise.all([
       supabase.from("students").select("*").eq("id", id).maybeSingle(),
       supabase
         .from("assessments")
@@ -118,16 +119,22 @@ function PerfilConteudo() {
         .order("created_at", { ascending: false }),
       supabase
         .from("workout_logs")
-        .select("id,data,observacao,workout_id,duracao_s,esforco")
+        .select("id,data,observacao,workout_id,duracao_s,esforco,cargas")
         .eq("student_id", id)
         .order("data", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(60),
+      supabase
+        .from("student_weights")
+        .select("data,peso_kg")
+        .eq("student_id", id)
+        .order("data", { ascending: true }),
     ]);
     setAluno(al.error ? null : (al.data as Aluno | null));
     setAvaliacoes(av.error ? [] : ((av.data ?? []) as Avaliacao[]));
     setTreinos(tr.error ? [] : ((tr.data ?? []) as Treino[]));
     setRegistros(lg.error ? [] : ((lg.data ?? []) as Registro[]));
+    setPesos(pw.error ? [] : ((pw.data ?? []) as { data: string; peso_kg: number }[]));
     setCarregando(false);
   }
 
@@ -276,8 +283,11 @@ function PerfilConteudo() {
     );
   }
 
-  const serie = (campo: Campo): Ponto[] =>
-    avaliacoes.filter((a) => a[campo] != null).map((a) => ({ rotulo: dataBR(a.data).slice(0, 5), valor: Number(a[campo]) }));
+  const serie = (campo: Campo): Ponto[] => {
+    const itens = avaliacoes.filter((a) => a[campo] != null).map((a) => ({ data: a.data, valor: Number(a[campo]) }));
+    if (campo === "peso_kg") itens.push(...pesos.map((p) => ({ data: p.data, valor: Number(p.peso_kg) })));
+    return itens.sort((x, y) => x.data.localeCompare(y.data)).map((i) => ({ rotulo: dataBR(i.data).slice(0, 5), valor: i.valor }));
+  };
   const ultimoValor = (campo: Campo) => {
     const s = serie(campo);
     return s.length ? s[s.length - 1].valor : null;
@@ -529,6 +539,11 @@ function PerfilConteudo() {
                   {[duracaoTexto(r.duracao_s), rotuloEsforco(r.esforco), r.observacao].some(Boolean) && (
                     <small style={{ color: "var(--muted)" }}>
                       {[duracaoTexto(r.duracao_s), rotuloEsforco(r.esforco), r.observacao].filter(Boolean).join(" · ")}
+                    </small>
+                  )}
+                  {r.cargas && r.cargas.length > 0 && (
+                    <small style={{ display: "block", color: "var(--muted)" }}>
+                      Cargas: {r.cargas.map((c) => `${c.nome} ${fmt(c.kg)} kg`).join(", ")}
                     </small>
                   )}
                 </div>

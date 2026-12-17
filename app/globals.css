@@ -243,3 +243,22 @@ a.tab { text-decoration: none; }
 /* ---------- Início e fim do treino ---------- */
 .fase { display: flex; flex-direction: column; gap: 12px; }
 .cronometro { font-size: 48px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--accent); line-height: 1.1; }
+
+/* ---------- Painel do aluno reorganizado ---------- */
+.aluno-app { min-height: 100vh; }
+.aluno-main { padding-bottom: 120px; }
+.nav-aluno { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
+.nav-aluno a { display: flex; flex: 1; max-width: 150px; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 10px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 500; }
+.nav-aluno a svg { width: 20px; height: 20px; }
+.nav-aluno a:hover { color: var(--text); }
+.nav-aluno a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.semana { display: flex; justify-content: space-between; gap: 6px; }
+.dia { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.dia i { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: 16px; }
+.dia[data-hoje="true"] i { border-color: var(--accent); }
+.dia[data-feito="true"] i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600; }
+.tile:hover { border-color: var(--accent); }
+.acoes-ex { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.execs { color: var(--accent); font-size: 13px; margin: 6px 0 12px; }
