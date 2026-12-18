@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Sidebar from "../../Sidebar";
 import VideoExercicio from "../../VideoExercicio";
+import Avatar from "../../Avatar";
 import { duracaoTexto, rotuloEsforco } from "../../lib/esforco";
 import { criarClienteNavegador } from "../../lib/supabase";
 import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao, type StatusAluno } from "../../lib/alunos";
@@ -23,7 +24,7 @@ type Treino = {
   nome: string;
   dia_semana: string | null;
   orientacoes: string | null;
-  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null; video_slug: string | null }[];
+  workout_exercises: { id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null; carga_kg: number | null; descanso_s: number | null; video_slug: string | null; video_path: string | null }[];
 };
 
 function Grafico({ pontos, rotulo, unidade }: { pontos: Ponto[]; rotulo: string; unidade: string }) {
@@ -114,7 +115,7 @@ function PerfilConteudo() {
         .order("created_at", { ascending: true }),
       supabase
         .from("workouts")
-        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug)")
+        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug,video_path)")
         .eq("student_id", id)
         .order("created_at", { ascending: false }),
       supabase
@@ -305,7 +306,7 @@ function PerfilConteudo() {
       <Sidebar />
       <main>
         <section className="card perfil-head">
-          <div className="av lg">{iniciais(aluno.nome)}</div>
+          <Avatar uid={aluno.user_id} nome={aluno.nome} className="av lg" />
           <div className="perfil-info">
             <h1>{aluno.nome}</h1>
             <span className={`st ${st.cor}`}>{st.rotulo}</span>
@@ -506,9 +507,9 @@ function PerfilConteudo() {
                       {e.carga_kg != null ? ` · ${fmt(e.carga_kg)} kg` : ""}
                       {e.descanso_s != null ? ` · descanso ${e.descanso_s}s` : ""}
                     </span>
-                    {e.video_slug && (
+                    {(e.video_slug || e.video_path) && (
                       <div style={{ flexBasis: "100%", display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <VideoExercicio slug={e.video_slug} nome={e.nome} />
+                        <VideoExercicio slug={e.video_slug} path={e.video_path} nome={e.nome} />
                       </div>
                     )}
                   </li>

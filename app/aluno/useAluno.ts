@@ -5,7 +5,8 @@ import { criarClienteNavegador } from "../lib/supabase";
 import type { Avaliacao } from "../lib/alunos";
 import type { PesoRegistro, Registro, Treino } from "../lib/aluno";
 
-export type AlunoLogado = { id: string; nome: string };
+export type AlunoLogado = { id: string; nome: string; trainer_id: string };
+export type PersonalDoAluno = { id: string; nome: string };
 
 export function useAluno() {
   const [carregando, setCarregando] = useState(true);
@@ -14,20 +15,23 @@ export function useAluno() {
   const [avaliacoes, setAvaliacoes] = useState<Avaliacao[]>([]);
   const [registros, setRegistros] = useState<Registro[]>([]);
   const [pesos, setPesos] = useState<PesoRegistro[]>([]);
+  const [personal, setPersonal] = useState<PersonalDoAluno | null>(null);
 
   const recarregar = useCallback(async () => {
     const supabase = criarClienteNavegador();
-    const { data: al } = await supabase.from("students").select("id,nome").maybeSingle();
+    const { data: al } = await supabase.from("students").select("id,nome,trainer_id").maybeSingle();
     if (!al) {
       setAluno(null);
       setCarregando(false);
       return;
     }
     setAluno(al as AlunoLogado);
+    const { data: pe } = await supabase.from("trainers").select("id,nome").maybeSingle();
+    setPersonal((pe as PersonalDoAluno | null) ?? null);
     const [tr, av, lg, pw] = await Promise.all([
       supabase
         .from("workouts")
-        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug)")
+        .select("id,nome,dia_semana,orientacoes,workout_exercises(id,ordem,nome,series,repeticoes,carga_kg,descanso_s,video_slug,video_path)")
         .order("created_at", { ascending: false }),
       supabase
         .from("assessments")
@@ -57,7 +61,7 @@ export function useAluno() {
     recarregar();
   }, [recarregar]);
 
-  return { carregando, aluno, treinos, avaliacoes, registros, pesos, recarregar };
+  return { carregando, aluno, personal, treinos, avaliacoes, registros, pesos, recarregar };
 }
 
 export type DadosAluno = ReturnType<typeof useAluno>;

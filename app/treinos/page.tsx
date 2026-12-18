@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "../Sidebar";
 import Descanso from "../Descanso";
+import MeusExercicios from "../MeusExercicios";
 import { criarClienteNavegador } from "../lib/supabase";
 import { paraNumero } from "../lib/alunos";
 import { BIBLIOTECA, GRUPOS, normalizar, urlVideo } from "../lib/exercicios";
 
 type Campo = "s" | "r" | "c";
-type Exercicio = { n: string; g: string; slug: string | null; s: string; r: string; c: string; d: "60" | "90" };
+type Exercicio = { n: string; g: string; slug: string | null; videoPath: string | null; s: string; r: string; c: string; d: "60" | "90" };
 type AlunoOpcao = { id: string; nome: string };
 type TreinoSalvo = { id: string; nome: string; dia_semana: string | null; workout_exercises: { id: string }[] };
 
@@ -77,8 +78,8 @@ export default function MontarTreino() {
     setAviso(msg);
     setTimeout(() => setAviso(""), 2800);
   }
-  function adicionar(n: string, g: string, slug: string | null) {
-    setFicha([...ficha, { n, g, slug, s: "3", r: "12", c: "", d: "60" }]);
+  function adicionar(n: string, g: string, slug: string | null, videoPath: string | null = null) {
+    setFicha([...ficha, { n, g, slug, videoPath, s: "3", r: "12", c: "", d: "60" }]);
   }
   function mover(i: number, delta: number) {
     const nova = [...ficha];
@@ -109,7 +110,7 @@ export default function MontarTreino() {
         return mostrarAviso(`Confira a carga de ${e.n}`);
       }
       linhas.push({
-        ordem: i, nome: e.n, grupo: e.g, video_slug: e.slug,
+        ordem: i, nome: e.n, grupo: e.g, video_slug: e.slug, video_path: e.videoPath,
         series: s, repeticoes: r, carga_kg: c, descanso_s: Number(e.d),
       });
     }
@@ -308,6 +309,8 @@ export default function MontarTreino() {
                 </button>
               </div>
             </section>
+
+            <MeusExercicios onAdicionar={(n, g, v) => adicionar(n, g, null, v)} nomesNaFicha={ficha.map((e) => e.n)} />
 
             <section className="card" aria-label="Treinos salvos do aluno">
               <h2>Treinos salvos</h2>

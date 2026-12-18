@@ -173,7 +173,7 @@ export default function TreinosAluno({ dados, alunoId }: { dados: DadosAluno; al
               </label>
               <div className="acoes-ex">
                 {e.descanso_s != null && <Descanso segundos={e.descanso_s} />}
-                {e.video_slug && <VideoExercicio slug={e.video_slug} nome={e.nome} />}
+                {(e.video_slug || e.video_path) && <VideoExercicio slug={e.video_slug} path={e.video_path} nome={e.nome} />}
               </div>
             </div>
           );
@@ -267,10 +267,10 @@ export default function TreinosAluno({ dados, alunoId }: { dados: DadosAluno; al
                   <li key={e.id} style={{ flexWrap: "wrap" }}>
                     <div className="who"><b>{e.nome}</b></div>
                     <span className="date">{e.series ?? "—"} x {e.repeticoes ?? "—"}{e.carga_kg != null ? ` · ${fmt(e.carga_kg)} kg` : ""}</span>
-                    {(e.descanso_s != null || e.video_slug) && (
+                    {(e.descanso_s != null || e.video_slug || e.video_path) && (
                       <div className="acoes-ex" style={{ flexBasis: "100%" }}>
                         {e.descanso_s != null && <Descanso segundos={e.descanso_s} />}
-                        {e.video_slug && <VideoExercicio slug={e.video_slug} nome={e.nome} />}
+                        {(e.video_slug || e.video_path) && <VideoExercicio slug={e.video_slug} path={e.video_path} nome={e.nome} />}
                       </div>
                     )}
                   </li>

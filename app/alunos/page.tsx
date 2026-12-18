@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Sidebar from "../Sidebar";
+import Avatar from "../Avatar";
 import { criarClienteNavegador } from "../lib/supabase";
 import { STATUS, iniciais, paraNumero, type Aluno, type StatusAluno } from "../lib/alunos";
 
@@ -149,7 +150,7 @@ export default function Alunos() {
             )}
             {lista.map((a) => (
               <li key={a.id}>
-                <div className="av">{iniciais(a.nome)}</div>
+                <Avatar uid={a.user_id} nome={a.nome} />
                 <div className="who">
                   <b>{a.nome}</b>
                   <span className={`st ${STATUS[a.status].cor}`}>{STATUS[a.status].rotulo}</span>

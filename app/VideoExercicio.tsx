@@ -1,10 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { urlVideo } from "./lib/exercicios";
+import { urlAssinada } from "./lib/midia";
 
-export default function VideoExercicio({ slug, nome }: { slug: string; nome: string }) {
+export default function VideoExercicio({
+  slug, path, nome,
+}: { slug?: string | null; path?: string | null; nome: string }) {
   const [aberto, setAberto] = useState(false);
+  const [url, setUrl] = useState<string | null>(slug ? urlVideo(slug) : null);
+  const [falhou, setFalhou] = useState(false);
+
+  useEffect(() => {
+    if (!aberto || slug || !path || url) return;
+    urlAssinada("exercise-videos", path).then((u) => (u ? setUrl(u) : setFalhou(true)));
+  }, [aberto, slug, path, url]);
 
   return (
     <>
@@ -15,19 +25,14 @@ export default function VideoExercicio({ slug, nome }: { slug: string; nome: str
         </svg>
         <span>{aberto ? "Ocultar execução" : "Ver execução"}</span>
       </button>
-      {aberto && (
+      {aberto && url && (
         <video
-          className="video-ex"
-          src={urlVideo(slug)}
-          autoPlay
-          muted
-          loop
-          playsInline
-          controls
-          preload="metadata"
+          className="video-ex" src={url} autoPlay muted loop playsInline controls preload="metadata"
           aria-label={`Demonstração: ${nome}`}
         />
       )}
+      {aberto && !url && !falhou && <p className="sub" style={{ flexBasis: "100%", margin: 0 }}>Carregando vídeo...</p>}
+      {aberto && falhou && <p className="msg erro" style={{ flexBasis: "100%" }}>Não foi possível carregar o vídeo.</p>}
     </>
   );
 }

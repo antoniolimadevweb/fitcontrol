@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "./Sidebar";
+import Avatar from "./Avatar";
 import { criarClienteNavegador } from "./lib/supabase";
 import { STATUS, dataBR, iniciais, type StatusAluno } from "./lib/alunos";
 import { duracaoTexto, rotuloEsforco } from "./lib/esforco";
 
-type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null };
+type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null; user_id: string | null };
 type Atividade = {
   id: string;
   data: string;
@@ -15,7 +16,7 @@ type Atividade = {
   duracao_s: number | null;
   esforco: number | null;
   student_id: string;
-  students: { nome: string } | null;
+  students: { nome: string; user_id: string | null } | null;
   workouts: { nome: string } | null;
 };
 
@@ -37,12 +38,12 @@ export default function Home() {
       const supabase = criarClienteNavegador();
       const [usuario, al, av, tr, lg] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from("students").select("id,nome,status,objetivo").order("created_at", { ascending: false }),
+        supabase.from("students").select("id,nome,status,objetivo,user_id").order("created_at", { ascending: false }),
         supabase.from("assessments").select("id", { count: "exact", head: true }),
         supabase.from("workouts").select("id", { count: "exact", head: true }),
         supabase
           .from("workout_logs")
-          .select("id,data,observacao,duracao_s,esforco,student_id,students(nome),workouts(nome)")
+          .select("id,data,observacao,duracao_s,esforco,student_id,students(nome,user_id),workouts(nome)")
           .order("data", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(8),
@@ -99,7 +100,7 @@ export default function Home() {
             )}
             {alunos.slice(0, 5).map((a) => (
               <li key={a.id}>
-                <div className="av">{iniciais(a.nome)}</div>
+                <Avatar uid={a.user_id} nome={a.nome} />
                 <div className="who">
                   <b>{a.nome}</b>
                   <span className={`st ${STATUS[a.status].cor}`}>{STATUS[a.status].rotulo}</span>
@@ -119,7 +120,7 @@ export default function Home() {
             )}
             {atividades.map((a) => (
               <li key={a.id}>
-                <div className="av">{iniciais(a.students?.nome ?? "?")}</div>
+                <Avatar uid={a.students?.user_id} nome={a.students?.nome ?? "Aluno"} />
                 <div className="who">
                   <b>{a.students?.nome ?? "Aluno"}</b>
                   <small style={{ color: "var(--muted)" }}>

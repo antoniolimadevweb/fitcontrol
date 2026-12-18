@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Shell from "./Shell";
+import Avatar from "../Avatar";
 import { useAluno, type DadosAluno } from "./useAluno";
 import { dataLocal, diasDaSemana } from "../lib/aluno";
 import { dataBR } from "../lib/alunos";
@@ -36,6 +37,16 @@ function Inicio({ dados, alunoId, nome }: { dados: DadosAluno; alunoId: string; 
     <>
       <h1>Olá, {nome.split(" ")[0]}!</h1>
       <p className="sub">Acompanhe seus treinos e sua evolução.</p>
+
+      {dados.personal && (
+        <section className="card foto-perfil" style={{ marginBottom: 16 }}>
+          <Avatar uid={dados.personal.id} nome={dados.personal.nome || "Personal"} className="av lg" />
+          <div>
+            <p className="sub" style={{ margin: 0 }}>Seu personal</p>
+            <b>{dados.personal.nome || "Personal Trainer"}</b>
+          </div>
+        </section>
+      )}
 
       {emAndamento && (
         <Link href="/aluno/treinos" className="tile" style={{ marginBottom: 16, borderColor: "var(--accent)" }}>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { criarClienteNavegador } from "./lib/supabase";
-import { iniciais } from "./lib/alunos";
+import Avatar from "./Avatar";
 import TemaToggle from "./TemaToggle";
 
 const NAV = [
@@ -19,11 +19,15 @@ export default function Sidebar() {
   const path = usePathname();
   const router = useRouter();
   const [nome, setNome] = useState("");
+  const [uid, setUid] = useState<string | null>(null);
 
   useEffect(() => {
     criarClienteNavegador()
       .auth.getUser()
-      .then(({ data }) => setNome(data.user?.user_metadata?.nome ?? ""));
+      .then(({ data }) => {
+        setNome(data.user?.user_metadata?.nome ?? "");
+        setUid(data.user?.id ?? null);
+      });
   }, []);
 
   async function sair() {
@@ -33,12 +37,11 @@ export default function Sidebar() {
   }
 
   const nomeExibido = nome || "Personal Trainer";
-  const sigla = nome ? iniciais(nome) : "PT";
 
   return (
     <>
       <div className="topo-mobile">
-        <div className="av">{sigla}</div>
+        <Link href="/perfil" aria-label="Meu perfil"><Avatar uid={uid} nome={nomeExibido} /></Link>
         <b>{nomeExibido}</b>
         <button type="button" className="ghost" onClick={sair}>Sair</button>
       </div>
@@ -61,8 +64,8 @@ export default function Sidebar() {
         </nav>
         <TemaToggle className="tema-side" />
         <div className="me">
-          <div className="av">{sigla}</div>
-          <div><b>{nomeExibido}</b><button type="button" className="sair" onClick={sair}>Sair</button></div>
+          <Link href="/perfil" aria-label="Meu perfil"><Avatar uid={uid} nome={nomeExibido} /></Link>
+          <div><b><Link href="/perfil">{nomeExibido}</Link></b><button type="button" className="sair" onClick={sair}>Sair</button></div>
         </div>
       </aside>
     </>

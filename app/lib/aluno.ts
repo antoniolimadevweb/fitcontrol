@@ -2,7 +2,7 @@ export type Carga = { nome: string; kg: number };
 
 export type ExercicioTreino = {
   id: string; ordem: number; nome: string; series: number | null; repeticoes: number | null;
-  carga_kg: number | null; descanso_s: number | null; video_slug: string | null;
+  carga_kg: number | null; descanso_s: number | null; video_slug: string | null; video_path: string | null;
 };
 
 export type Treino = {

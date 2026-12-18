@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { criarClienteNavegador } from "../lib/supabase";
 import TemaToggle from "../TemaToggle";
+import Avatar from "../Avatar";
 import type { DadosAluno } from "./useAluno";
 
 const ABAS = [
@@ -20,6 +21,13 @@ export default function Shell({ dados, children }: { dados: DadosAluno; children
   const [codigo, setCodigo] = useState("");
   const [erroCodigo, setErroCodigo] = useState("");
   const [vinculando, setVinculando] = useState(false);
+  const [uid, setUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    criarClienteNavegador()
+      .auth.getUser()
+      .then(({ data }) => setUid(data.user?.id ?? null));
+  }, []);
 
   async function sair() {
     await criarClienteNavegador().auth.signOut();
@@ -67,6 +75,11 @@ export default function Shell({ dados, children }: { dados: DadosAluno; children
           <span>Treino<b>Junto</b></span>
         </Link>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          {dados.aluno && (
+            <Link href="/aluno/perfil" aria-label="Meu perfil">
+              <Avatar uid={uid} nome={dados.aluno.nome} />
+            </Link>
+          )}
           <TemaToggle />
           <button className="ghost" type="button" onClick={sair}>Sair</button>
         </div>
