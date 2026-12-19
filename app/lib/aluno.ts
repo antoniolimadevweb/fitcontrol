@@ -32,3 +32,12 @@ export function diasDaSemana(): string[] {
     dataLocal(new Date(h.getFullYear(), h.getMonth(), h.getDate() - desdeSegunda + i).getTime())
   );
 }
+
+const NOMES_DIA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+// Nome do dia da semana, igual ao usado ao montar o treino ("Segunda", "Terça"...).
+export const nomeDoDia = (d: Date = new Date()) => NOMES_DIA[d.getDay()];
+
+// Quantos dias separam duas datas AAAA-MM-DD.
+export const diasEntre = (ate: string, de: string) =>
+  Math.round((new Date(`${ate}T00:00:00`).getTime() - new Date(`${de}T00:00:00`).getTime()) / 86400000);

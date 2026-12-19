@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import Sidebar from "../../Sidebar";
 import VideoExercicio from "../../VideoExercicio";
 import Avatar from "../../Avatar";
+import FrequenciaSemana from "../../FrequenciaSemana";
+import { dataLocal, diasDaSemana } from "../../lib/aluno";
 import { duracaoTexto, rotuloEsforco } from "../../lib/esforco";
 import { criarClienteNavegador } from "../../lib/supabase";
 import { STATUS, dataBR, fmt, hoje, iniciais, paraNumero, type Aluno, type Avaliacao, type StatusAluno } from "../../lib/alunos";
@@ -97,6 +99,7 @@ function PerfilConteudo() {
   const [eStatus, setEStatus] = useState<StatusAluno>("em_acompanhamento");
   const [eObs, setEObs] = useState("");
   const [eConsent, setEConsent] = useState(false);
+  const [eMeta, setEMeta] = useState("");
   const [erroEd, setErroEd] = useState("");
   const [salvandoEd, setSalvandoEd] = useState(false);
   const [confirmaAluno, setConfirmaAluno] = useState(false);
@@ -201,6 +204,7 @@ function PerfilConteudo() {
     setEStatus(aluno.status);
     setEObs(aluno.observacoes ?? "");
     setEConsent(false);
+    setEMeta(aluno.meta_semanal ? String(aluno.meta_semanal) : "");
     setErroEd("");
     setConfirmaAluno(false);
     setEditando(true);
@@ -228,6 +232,7 @@ function PerfilConteudo() {
         altura_m: alturaNum,
         status: eStatus,
         observacoes: eObs.trim() || null,
+        meta_semanal: eMeta ? Number(eMeta) : null,
         ...(eConsent && !aluno?.consentimento_em ? { consentimento_em: new Date().toISOString() } : {}),
       })
       .eq("id", id);
@@ -300,6 +305,10 @@ function PerfilConteudo() {
   const variacao = todos.length >= 2 ? todos[todos.length - 1].valor - todos[0].valor : 0;
   const sinal = variacao > 0 ? "+" : variacao < 0 ? "−" : "";
   const st = STATUS[aluno.status];
+  const semanaAtual = diasDaSemana();
+  const hojeIso = dataLocal(Date.now());
+  const feitosSet = new Set(registros.map((r) => r.data));
+  const treinosSemana = registros.filter((r) => semanaAtual.includes(r.data)).length;
 
   return (
     <div className="app">
@@ -350,6 +359,14 @@ function PerfilConteudo() {
                   ))}
                 </select>
               </label>
+              <label className="f">Meta semanal
+                <select className="in" value={eMeta} onChange={(e) => setEMeta(e.target.value)}>
+                  <option value="">Sem meta</option>
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <option key={n} value={n}>{n} {n === 1 ? "treino" : "treinos"} por semana</option>
+                  ))}
+                </select>
+              </label>
               <label className="f full">Observações (o aluno poderá ver)
                 <textarea className="in" value={eObs} onChange={(e) => setEObs(e.target.value)} maxLength={500} />
               </label>
@@ -381,6 +398,16 @@ function PerfilConteudo() {
           <div className="card stat"><span>Gordura corporal</span><strong>{ultimoValor("gordura_pct") == null ? "—" : `${fmt(ultimoValor("gordura_pct"))}%`}</strong></div>
           <div className="card stat"><span>Massa muscular</span><strong>{ultimoValor("massa_muscular_kg") == null ? "—" : `${fmt(ultimoValor("massa_muscular_kg"))} kg`}</strong></div>
           <div className="card stat"><span>Altura</span><strong>{aluno.altura_m == null ? "—" : `${fmt(aluno.altura_m, 2)} m`}</strong></div>
+        </section>
+
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Frequência da semana</h2>
+          <p className="sub">
+            {aluno.meta_semanal
+              ? `${treinosSemana} de ${aluno.meta_semanal} ${aluno.meta_semanal === 1 ? "treino" : "treinos"} na meta desta semana`
+              : `${treinosSemana} ${treinosSemana === 1 ? "treino" : "treinos"} nesta semana. Defina uma meta em “Editar aluno”.`}
+          </p>
+          <FrequenciaSemana dias={semanaAtual} feitos={feitosSet} hoje={hojeIso} />
         </section>
 
         <section className="card" style={{ marginBottom: 16 }}>

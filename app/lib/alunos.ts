@@ -11,6 +11,7 @@ export type Aluno = {
   consentimento_em: string | null;
   user_id: string | null;
   codigo_convite: string | null;
+  meta_semanal: number | null;
   created_at: string;
 };
 

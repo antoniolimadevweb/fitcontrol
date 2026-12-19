@@ -5,7 +5,7 @@ import { criarClienteNavegador } from "../lib/supabase";
 import type { Avaliacao } from "../lib/alunos";
 import type { PesoRegistro, Registro, Treino } from "../lib/aluno";
 
-export type AlunoLogado = { id: string; nome: string; trainer_id: string };
+export type AlunoLogado = { id: string; nome: string; trainer_id: string; meta_semanal: number | null };
 export type PersonalDoAluno = { id: string; nome: string };
 
 export function useAluno() {
@@ -19,7 +19,7 @@ export function useAluno() {
 
   const recarregar = useCallback(async () => {
     const supabase = criarClienteNavegador();
-    const { data: al } = await supabase.from("students").select("id,nome,trainer_id").maybeSingle();
+    const { data: al } = await supabase.from("students").select("id,nome,trainer_id,meta_semanal").maybeSingle();
     if (!al) {
       setAluno(null);
       setCarregando(false);

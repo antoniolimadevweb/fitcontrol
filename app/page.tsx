@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Sidebar from "./Sidebar";
 import Avatar from "./Avatar";
+import FrequenciaSemana from "./FrequenciaSemana";
+import { dataLocal, diasDaSemana, diasEntre } from "./lib/aluno";
 import { criarClienteNavegador } from "./lib/supabase";
 import { STATUS, dataBR, iniciais, type StatusAluno } from "./lib/alunos";
 import { duracaoTexto, rotuloEsforco } from "./lib/esforco";
 
-type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null; user_id: string | null };
+type Resumo = { id: string; nome: string; status: StatusAluno; objetivo: string | null; user_id: string | null; meta_semanal: number | null };
 type Atividade = {
   id: string;
   data: string;
@@ -31,14 +33,17 @@ export default function Home() {
   const [alunos, setAlunos] = useState<Resumo[]>([]);
   const [totais, setTotais] = useState({ avaliacoes: 0, treinos: 0 });
   const [atividades, setAtividades] = useState<Atividade[]>([]);
+  const [logsRecentes, setLogsRecentes] = useState<{ student_id: string; data: string }[]>([]);
+  const [semana, setSemana] = useState<string[]>([]);
+  const [hoje, setHoje] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     (async () => {
       const supabase = criarClienteNavegador();
-      const [usuario, al, av, tr, lg] = await Promise.all([
+      const [usuario, al, av, tr, lg, lw] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from("students").select("id,nome,status,objetivo,user_id").order("created_at", { ascending: false }),
+        supabase.from("students").select("id,nome,status,objetivo,user_id,meta_semanal").order("created_at", { ascending: false }),
         supabase.from("assessments").select("id", { count: "exact", head: true }),
         supabase.from("workouts").select("id", { count: "exact", head: true }),
         supabase
@@ -47,16 +52,38 @@ export default function Home() {
           .order("data", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(8),
+        supabase
+          .from("workout_logs")
+          .select("student_id,data")
+          .gte("data", dataLocal(Date.now() - 28 * 86400000))
+          .order("data", { ascending: false })
+          .limit(1000),
       ]);
       setNome(usuario.data.user?.user_metadata?.nome ?? "");
       setAlunos((al.data ?? []) as Resumo[]);
       setTotais({ avaliacoes: av.count ?? 0, treinos: tr.count ?? 0 });
       setAtividades(lg.error ? [] : ((lg.data ?? []) as unknown as Atividade[]));
+      setLogsRecentes(lw.error ? [] : ((lw.data ?? []) as { student_id: string; data: string }[]));
+      setSemana(diasDaSemana());
+      setHoje(dataLocal(Date.now()));
       setCarregando(false);
     })();
   }, []);
 
   const ativos = alunos.filter((a) => a.status !== "inativo").length;
+  const linhasSemana = alunos
+    .filter((a) => a.status !== "inativo")
+    .map((a) => {
+      const meus = logsRecentes.filter((l) => l.student_id === a.id);
+      const ultima = meus[0]?.data ?? null;
+      return {
+        aluno: a,
+        dias: new Set(meus.map((l) => l.data)),
+        nSemana: meus.filter((l) => semana.includes(l.data)).length,
+        parado: ultima && hoje ? diasEntre(hoje, ultima) : null,
+      };
+    })
+    .sort((x, y) => (y.parado ?? 99) - (x.parado ?? 99));
   const kpis = [
     { v: ativos, l: "Alunos ativos", d: ICONES.alunos },
     { v: totais.avaliacoes, l: "Avaliações registradas", d: ICONES.avaliacoes },
@@ -86,6 +113,28 @@ export default function Home() {
               <div><strong>{carregando ? "–" : k.v}</strong><span>{k.l}</span></div>
             </div>
           ))}
+        </section>
+
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Frequência da semana</h2>
+          <p className="sub">Treinos registrados pelos alunos ativos, de segunda a domingo</p>
+          <ul className="list">
+            {!carregando && linhasSemana.length === 0 && <li className="empty">Quando você tiver alunos ativos, a frequência deles aparece aqui.</li>}
+            {linhasSemana.map(({ aluno, dias, nSemana, parado }) => (
+              <li key={aluno.id} style={{ flexWrap: "wrap" }}>
+                <Avatar uid={aluno.user_id} nome={aluno.nome} />
+                <div className="who">
+                  <b>{aluno.nome}</b>
+                  <small style={{ color: parado === null || parado >= 5 ? "var(--danger)" : "var(--muted)" }}>
+                    {aluno.meta_semanal ? `${nSemana} de ${aluno.meta_semanal} na meta` : `${nSemana} nesta semana`}
+                    {parado === null ? " · sem treinos nas últimas 4 semanas" : parado >= 5 ? ` · sem treinar há ${parado} dias` : ""}
+                  </small>
+                </div>
+                <FrequenciaSemana dias={semana} feitos={dias} hoje={hoje ?? ""} mini />
+                <Link className="ghost" href={`/alunos/${aluno.id}`}>Ver perfil</Link>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="card">

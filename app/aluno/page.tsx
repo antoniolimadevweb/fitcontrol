@@ -5,11 +5,11 @@ import Link from "next/link";
 import Shell from "./Shell";
 import Avatar from "../Avatar";
 import { useAluno, type DadosAluno } from "./useAluno";
-import { dataLocal, diasDaSemana } from "../lib/aluno";
+import FrequenciaSemana from "../FrequenciaSemana";
+import { dataLocal, diasDaSemana, diasEntre, nomeDoDia } from "../lib/aluno";
 import { dataBR } from "../lib/alunos";
 import { duracaoTexto } from "../lib/esforco";
 
-const SIGLAS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const TILES = [
   { t: "Treinos", href: "/aluno/treinos", d: "M4 9v6M7.5 6v12M20 9v6M16.5 6v12M7.5 12h9" },
   { t: "Progresso", href: "/aluno/progresso", d: "M3 17l6-6 4 4 8-8M15 7h6v6" },
@@ -32,6 +32,12 @@ function Inicio({ dados, alunoId, nome }: { dados: DadosAluno; alunoId: string; 
   const hoje = dataLocal(Date.now());
   const feitos = new Set(dados.registros.map((r) => r.data));
   const ultimo = dados.registros[0];
+  const meta = dados.aluno?.meta_semanal ?? null;
+  const treinosSemana = dados.registros.filter((r) => semana.includes(r.data)).length;
+  const treinoHoje = dados.treinos.find((t) => t.dia_semana === nomeDoDia());
+  const treinouHoje = feitos.has(hoje);
+  const diasParado = ultimo ? diasEntre(hoje, ultimo.data) : null;
+  const faltam = meta ? Math.max(0, meta - treinosSemana) : 0;
 
   return (
     <>
@@ -54,6 +60,17 @@ function Inicio({ dados, alunoId, nome }: { dados: DadosAluno; alunoId: string; 
         </Link>
       )}
 
+      {!treinouHoje && (treinoHoje || (diasParado !== null && diasParado >= 5)) && (
+        <section className="card lembrete" style={{ marginBottom: 16 }}>
+          <h2>Lembrete</h2>
+          {treinoHoje && <p style={{ margin: "0 0 8px" }}>Hoje é dia do <b>{treinoHoje.nome}</b>.</p>}
+          {diasParado !== null && diasParado >= 5 && (
+            <p className="sub" style={{ margin: "0 0 8px" }}>Faz {diasParado} dias que você não treina.</p>
+          )}
+          <Link className="btn" href="/aluno/treinos">Ir para os treinos</Link>
+        </section>
+      )}
+
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Frequência da semana</h2>
         <p className="sub">
@@ -61,14 +78,23 @@ function Inicio({ dados, alunoId, nome }: { dados: DadosAluno; alunoId: string; 
             ? `Último treino: ${dataBR(ultimo.data)}${ultimo.duracao_s ? ` (${duracaoTexto(ultimo.duracao_s)})` : ""}`
             : "Você ainda não registrou nenhum treino."}
         </p>
-        <div className="semana">
-          {semana.map((dia, i) => (
-            <div className="dia" key={dia} data-feito={feitos.has(dia)} data-hoje={dia === hoje}>
-              <i>{feitos.has(dia) ? "✓" : ""}</i>
-              {SIGLAS[i]}
+        <FrequenciaSemana dias={semana} feitos={feitos} hoje={hoje} />
+        {meta ? (
+          <>
+            <div
+              className="barra" role="progressbar" aria-label="Meta da semana"
+              aria-valuemin={0} aria-valuemax={meta} aria-valuenow={Math.min(treinosSemana, meta)}
+            >
+              <span style={{ width: `${Math.min(100, (treinosSemana / meta) * 100)}%` }} />
             </div>
-          ))}
-        </div>
+            <p className="sub" style={{ margin: 0 }}>
+              Meta da semana: {treinosSemana} de {meta} {meta === 1 ? "treino" : "treinos"}.{" "}
+              {faltam === 0 ? "Meta batida, parabéns!" : `Falta${faltam === 1 ? "" : "m"} ${faltam}.`}
+            </p>
+          </>
+        ) : (
+          <p className="sub" style={{ margin: "12px 0 0" }}>Seu personal ainda não definiu uma meta semanal.</p>
+        )}
       </section>
 
       <div className="tiles">
